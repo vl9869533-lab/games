@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abyss</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background:#02060f; overflow:hidden; height:100vh; }
+  header { position:fixed; top:0; left:50%; transform:translateX(-50%); z-index:10; background:rgba(2,6,15,.35); color:#fff; border-color:rgba(255,255,255,.15); backdrop-filter: blur(4px); }
+  header .icon { color:#fff; border-color:rgba(255,255,255,.3); }
+  #sea { position:fixed; inset:0; overflow:hidden; }
+  #scene { position:absolute; left:0; right:0; top:0; height:calc(var(--ppm) * 7400px); transition: transform 1.6s cubic-bezier(.45,.05,.3,1);
+    background: linear-gradient(#bfe9ff 0, #7fd3f0 calc(var(--ppm) * 60px), #2a8fc0 calc(var(--ppm) * 200px), #145a8c calc(var(--ppm) * 600px), #0b2f57 calc(var(--ppm) * 1000px), #061a33 calc(var(--ppm) * 2000px), #030d1c calc(var(--ppm) * 4000px), #010409 calc(var(--ppm) * 6000px), #000 100%); }
+  .sky { position:absolute; left:0; right:0; top:calc(var(--ppm) * -400px); height:calc(var(--ppm) * 400px); background:linear-gradient(#ffd9a8, #bfe9ff); }
+  .mark { position:absolute; left:0; right:0; display:flex; align-items:center; gap:8px; color:rgba(255,255,255,.75); font-size:13px; font-family: ui-monospace, Menlo, monospace; padding:0 12px; }
+  .mark::before { content:''; flex:0 0 26px; border-top:1px dashed rgba(255,255,255,.45); }
+  .mark.r { flex-direction:row-reverse; text-align:right; }
+  .mark.zone { color:#ffe066; font-weight:700; font-size:14px; }
+  .crit { position:absolute; font-size:42px; opacity:.85; animation: swim 9s ease-in-out infinite alternate; }
+  @keyframes swim { from { transform:translateX(-14px); } to { transform:translateX(14px) ; } }
+  .floor { position:absolute; left:0; right:0; bottom:0; height:calc(var(--ppm) * 300px); background:linear-gradient(transparent, #1a140c); }
+  #diver { position:fixed; left:50%; top:34%; transform:translate(-50%,-50%); font-size:52px; z-index:4; filter: drop-shadow(0 0 14px rgba(255,255,255,.35)); transition: top .4s; }
+  #diver .bub { position:absolute; left:60%; top:-10px; font-size:14px; color:#fff; animation: up 2.4s linear infinite; opacity:0; }
+  #diver .bub:nth-child(2) { animation-delay: .8s; left:72%; }
+  #diver .bub:nth-child(3) { animation-delay: 1.6s; left:52%; }
+  @keyframes up { 0% { transform:translateY(0); opacity:.9; } 100% { transform:translateY(-70px); opacity:0; } }
+  #blub { position:fixed; left:50%; top:22%; transform:translateX(-50%); color:#fff; font-weight:800; font-size:20px; z-index:5; opacity:0; transition: opacity .3s; text-shadow:0 2px 6px #000; white-space:nowrap; }
+  #hud { position:fixed; right:12px; top:76px; z-index:6; color:#fff; text-align:right; font-family: ui-monospace, Menlo, monospace; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #hud .d { font-size:30px; font-weight:800; }
+  #hud .z { font-size:12px; opacity:.85; }
+  #hud .s { font-size:14px; margin-top:6px; }
+  .panel { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(560px, calc(100% - 24px)); z-index:6; background:rgba(4,12,26,.82); color:#f1ebdf; border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:16px; backdrop-filter: blur(6px); display:flex; flex-direction:column; gap:10px; }
+  .panel h2 { margin:0; font-size:22px; text-align:center; line-height:1.25; }
+  .panel .meta { display:flex; justify-content:space-between; font-size:13px; opacity:.8; }
+  .panel form { display:flex; gap:8px; }
+  .panel input { flex:1; background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.25); color:#fff; }
+  .panel button { font-weight:700; }
+  .panel .timer { height:6px; background:rgba(255,255,255,.12); border-radius:3px; overflow:hidden; }
+  .panel .timer div { height:100%; background:#ffe066; }
+  .panel .res { text-align:center; min-height:22px; }
+  .panel .res b { font-size:19px; }
+  .panel small { opacity:.75; }
+  .start h1 { color:#fff; font-size:clamp(46px, 11vw, 92px); letter-spacing:6px; margin:0; text-align:center; text-shadow:0 4px 0 #0b2f57; }
+  .start { position:fixed; inset:0; z-index:7; background:radial-gradient(ellipse 60% 55% at 50% 50%, rgba(220,244,255,.92), rgba(220,244,255,.55) 60%, transparent); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; color:#0b2f57; }
+  .start p { margin:0; font-weight:600; }
+  .start .go { background:#0b2f57; color:#fff; font-size:18px; padding:14px 26px; border-radius:40px; font-weight:800; letter-spacing:1px; }
+  .start .alt { background:#fff; color:#0b2f57; border:2px solid #0b2f57; font-weight:700; padding:10px 20px; border-radius:40px; }
+  .sheet { max-height:45vh; overflow:auto; display:flex; flex-direction:column; gap:10px; font-size:14px; }
+  .sheet .q { border-top:1px solid rgba(255,255,255,.15); padding-top:8px; }
+  .sheet .t { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+  .sheet .t span { padding:2px 8px; border-radius:10px; background:rgba(255,255,255,.1); }
+  .sheet .t span.me { background:#ffe066; color:#222; font-weight:700; }
+  @media (prefers-reduced-motion: reduce) { #scene { transition:none; } .crit, #diver .bub { animation:none; } }
+</style>
+</head>
+<body>
+<div id="sea"><div id="scene"></div></div>
+<div id="diver">🤿<span class="bub">∘</span><span class="bub">°</span><span class="bub">∘</span></div>
+<div id="blub">blub!</div>
+<div id="hud" hidden><div class="d" id="depth">0 m</div><div class="z" id="zone">superficie</div><div class="s" id="score">Punti: 0</div></div>
+
+<div class="start" id="start">
+  <h1>ABYSS</h1>
+  <p>L'immersione del giorno</p>
+  <p style="font-weight:400">7 domande · 25 secondi ciascuna · le risposte rare scendono più a fondo</p>
+  <button class="go" id="goDaily">▼ INIZIA LA DISCESA ▼</button>
+  <button class="alt" id="goFree">Immersione libera ∞</button>
+  <p id="dailyNote" style="font-weight:400;font-size:14px"></p>
+</div>
+
+<div class="panel" id="panel" hidden>
+  <div class="meta"><span id="round"></span><span id="mode"></span></div>
+  <h2 id="q"></h2>
+  <div class="timer"><div id="bar"></div></div>
+  <form id="form"><input type="text" id="guess" autocomplete="off" placeholder="La tua risposta"><button class="primary" id="go">Invia</button></form>
+  <div class="res" id="res"></div>
+  <button id="next" class="primary" hidden>Continua a scendere ▼</button>
+</div>
+
+<div class="panel" id="endPanel" hidden>
+  <h2 id="endTitle"></h2>
+  <div style="text-align:center" id="endSub"></div>
+  <div class="sheet" id="sheet"></div>
+  <div style="display:flex;gap:8px;justify-content:center"><button id="copyBtn">Copia risultato</button><button class="primary" id="again">Nuova immersione</button></div>
+</div>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>7 domande aperte, come «Un formaggio italiano». Hai 25 secondi per scrivere una sola risposta. Ogni risposta giusta vale, ma quelle che vengono in mente a tutti valgono poco: <b>più la tua risposta è rara, più scendi</b>. Ogni punto è 10 metri.</p>
+  <table style="font-size:14px;width:100%">
+    <tr><td>🐚 <b>Uno su un milione</b></td><td>100 punti · 1.000 m</td></tr>
+    <tr><td>🦑 <b>Rara</b></td><td>60 punti · 600 m</td></tr>
+    <tr><td>🐟 <b>Banco di pesci</b></td><td>30 punti · 300 m</td></tr>
+    <tr><td>🦐 <b>Plancton</b></td><td>10 punti · 100 m</td></tr>
+  </table>
+  <p>Sette risposte perfette = 700 punti = il fondo della fossa, a 7.000 metri. L'<b>immersione del giorno</b> è uguale per tutti e si fa una volta; quella <b>libera</b> quante volte vuoi. Consiglio: salta la prima idea, di solito è plancton.</p>
+  <form method="dialog"><button>Tuffati</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script src="geo.js"></script>
+<script>
+header('Abyss', 'help');
+
+// [testo, plancton(10), banco(30), rara(60), uno su un milione(100)]
+const QS = [
+  ['Un formaggio italiano', 'parmigiano, mozzarella, gorgonzola, parmigiano reggiano', 'pecorino, ricotta, mascarpone, grana padano, grana, provolone, fontina, asiago, taleggio, stracchino', 'burrata, scamorza, caciocavallo, robiola, castelmagno, montasio, bitto, provola, squacquerone, crescenza, toma', 'bagoss, puzzone di moena, casu marzu, raschera, piave, bra, fiore sardo, ragusano, murazzano, formaggio di fossa, silter, casera, valtellina casera, vastedda, canestrato'],
+  ['Un tipo di pasta', 'spaghetti, penne, fusilli, lasagne', 'rigatoni, tagliatelle, farfalle, linguine, maccheroni, tortellini, ravioli, gnocchi', 'orecchiette, bucatini, paccheri, pappardelle, trofie, tagliolini, ditalini, conchiglie, mezze maniche, fettuccine, tortelloni', 'strozzapreti, pici, bigoli, malloreddus, corzetti, cavatelli, trenette, scialatielli, garganelli, fregola, lorighittas, tajarin, sagne, mafaldine, casarecce, culurgiones, anelletti, busiate, passatelli'],
+  ['Un frutto', 'mela, banana, arancia, pera, fragola', 'uva, pesca, kiwi, ciliegia, ananas, anguria, cocomero, limone, albicocca, melone, mandarino', 'mango, fico, prugna, susina, lampone, mirtillo, melograno, cachi, kaki, papaya, pompelmo, avocado, cocco, clementina, mora', 'litchi, maracuja, frutto della passione, nespola, giuggiola, corbezzolo, alchechengi, durian, rambutan, carambola, feijoa, guava, kumquat, sorba, mangostano, pitaya, ribes, uva spina, mela cotogna, cotogna'],
+  ['Uno strumento musicale', 'chitarra, pianoforte, piano, batteria, violino', 'flauto, tromba, sassofono, sax, basso, arpa, violoncello, clarinetto, fisarmonica', 'contrabbasso, oboe, trombone, viola, tuba, armonica, mandolino, ukulele, xilofono, tamburo, organo, banjo', 'fagotto, ottavino, clavicembalo, celesta, theremin, sitar, didgeridoo, cornamusa, zampogna, ocarina, marimba, glockenspiel, liuto, corno, corno inglese, salterio, launeddas, ghironda, vibrafono'],
+  ['Un pittore italiano', 'leonardo, leonardo da vinci, michelangelo, raffaello', 'caravaggio, botticelli, giotto, tiziano, modigliani', 'canaletto, tintoretto, mantegna, masaccio, piero della francesca, de chirico, giorgio de chirico, morandi, boccioni, parmigianino', 'artemisia gentileschi, gentileschi, beato angelico, paolo uccello, carpaccio, pontormo, lorenzo lotto, correggio, antonello da messina, giovanni bellini, bellini, veronese, guercino, balla, carra, lucio fontana, fontana, burri, segantini, fattori, hayez, tiepolo, cimabue, duccio, perugino, crivelli'],
+  ['Una regione italiana', 'lombardia, toscana, sicilia, lazio', 'piemonte, veneto, campania, puglia, sardegna, emilia romagna', 'liguria, calabria, marche, abruzzo, friuli venezia giulia, friuli, trentino alto adige, trentino, umbria', "molise, basilicata, valle d'aosta"],
+  ['Un animale che vive in mare', 'squalo, delfino, balena, pesce', 'polpo, medusa, tartaruga marina, tartaruga, granchio, foca, orca, tonno, stella marina', 'calamaro, aragosta, murena, razza, cavalluccio marino, tricheco, manta, seppia, riccio di mare, pesce spada, sardina, acciuga, alice', 'nautilus, narvalo, dugongo, lamantino, pesce luna, pesce palla, pesce pagliaccio, anemone, corallo, capodoglio, beluga, rana pescatrice, verdesca, pesce scorpione, oloturia, cetriolo di mare, krill, cernia, triglia, sogliola'],
+  ['Uno sport olimpico', 'calcio, nuoto, atletica, basket, pallacanestro, pallavolo, tennis', 'ciclismo, scherma, ginnastica, boxe, pugilato, judo, rugby, canottaggio, tuffi', "tiro con l'arco, lotta, sollevamento pesi, pallanuoto, equitazione, vela, golf, taekwondo, triathlon, hockey, pallamano, canoa, badminton", 'pentathlon moderno, pentathlon, nuoto artistico, nuoto sincronizzato, skateboard, surf, arrampicata, breaking, tiro a volo, beach volley, ping pong, tennistavolo, bmx, softball, baseball'],
+  ['Un colore', 'rosso, blu, verde, giallo, nero, bianco', 'arancione, viola, rosa, marrone, grigio, azzurro', 'beige, turchese, bordeaux, oro, argento, celeste, fucsia, lilla, indaco', 'ocra, magenta, ciano, carminio, cremisi, vermiglio, ecru, avorio, porpora, amaranto, glicine, ottanio, senape, terracotta, cobalto, smeraldo, antracite, salmone'],
+  ['Un capoluogo di regione italiano', 'roma, milano, napoli, torino', 'firenze, venezia, bologna, palermo, genova, bari', 'cagliari, trieste, perugia, ancona, trento, catanzaro', "aosta, potenza, campobasso, l'aquila"],
+  ['Un dolce italiano', 'tiramisu, panettone, cannoli, cannolo', 'pandoro, cassata, panna cotta, gelato, baba, colomba, sfogliatella', 'zuppa inglese, cantucci, zeppole, torrone, struffoli, millefoglie, pastiera, bigne, crostata, panforte', 'cartellate, seadas, sebadas, bonet, gubana, pasticciotto, cassatella, buccellato, mostaccioli, chiacchiere, cuccidati, sbrisolona, torta caprese, ricciarelli, amaretti, baci di dama, pardulas, cartocci'],
+  ['Un albero', 'quercia, pino, abete', 'betulla, olivo, ulivo, castagno, faggio, salice, palma, acero', 'cipresso, pioppo, larice, tiglio, frassino, magnolia, sequoia, baobab, eucalipto, platano, noce, ciliegio, olmo', 'carpino, ontano, sughera, leccio, tasso, ginkgo, ippocastano, robinia, gelso, sorbo, bagolaro, cedro, sambuco, carrubo, mangrovia, jacaranda'],
+  ['Un uccello', 'aquila, passero, piccione, gabbiano', 'corvo, merlo, pappagallo, gufo, cigno, rondine, pinguino, struzzo, fenicottero, pavone', 'cicogna, airone, falco, picchio, pettirosso, colibri, tucano, gazza, cardellino, cinciallegra, civetta, avvoltoio, pellicano', 'upupa, martin pescatore, gruccione, beccaccia, albatros, kiwi, casuario, emu, nandu, cormorano, sula, pulcinella di mare, fringuello, codirosso, ghiandaia, assiolo, allocco, capovaccaio, ibis'],
+  ['Un mezzo di trasporto', 'auto, macchina, bicicletta, treno, aereo', 'autobus, moto, nave, motorino, scooter, metro, metropolitana, tram, taxi, barca', 'elicottero, monopattino, traghetto, camion, furgone, funivia, gondola, canoa, mongolfiera, sottomarino', 'risciò, dirigibile, hovercraft, slitta, seggiovia, cabinovia, funicolare, carrozza, tandem, zeppelin, catamarano, kayak, deltaplano, aliante, segway, battello'],
+  ['Una capitale europea', 'roma, parigi, londra, madrid, berlino', 'vienna, atene, lisbona, amsterdam, bruxelles, praga, dublino', 'varsavia, budapest, copenaghen, stoccolma, oslo, helsinki, berna, bucarest, mosca, kiev, kyiv', 'vaduz, la valletta, valletta, andorra la vella, lubiana, zagabria, bratislava, riga, tallinn, vilnius, sofia, belgrado, tirana, podgorica, sarajevo, skopje, chisinau, minsk, reykjavik, lussemburgo, nicosia, san marino, monaco'],
+  ['Un ortaggio', 'pomodoro, patata, carota, insalata, lattuga', 'zucchina, melanzana, peperone, cipolla, spinaci, broccoli, cavolfiore, piselli', 'carciofo, asparago, finocchio, sedano, porro, rucola, radicchio, bietola, cetriolo, zucca, fagiolini', 'cardo, topinambur, scorzonera, pastinaca, cavolo nero, cime di rapa, friarielli, puntarelle, agretti, barba di frate, catalogna, cavolo rapa, rapa, ravanello, scalogno, okra'],
+];
+const TIERS = [[10, 'Plancton', '🦐'], [30, 'Banco di pesci', '🐟'], [60, 'Rara', '🦑'], [100, 'Uno su un milione', '🐚']];
+
+// Segnali lungo la discesa: [metri, testo, è una zona?]
+const MARKS = [[0, 'superficie', 1], [60, 'la luce comincia a sbiadire'], [200, 'ZONA DEL CREPUSCOLO', 1], [332, "l'immersione con bombole più profonda di sempre"], [500, 'i pinguini imperatori arrivano fin qui'], [660, 'pressione: 67 volte quella in superficie'], [1000, 'ZONA DI MEZZANOTTE: qui non arriva più luce', 1], [1300, 'territorio della rana pescatrice'], [2000, 'i capodogli cacciano i calamari giganti'], [2700, "l'acqua è a 2 °C e completamente buia"], [3800, 'qui riposa il Titanic'], [4000, 'ZONA ABISSALE', 1], [5000, 'la piana abissale si stende a perdita d\'occhio'], [6000, 'ZONA ADALE: le fosse più profonde', 1], [6500, 'prende il nome da Ade, il dio degli inferi'], [7000, 'il fondo della fossa: qui finisce un\'immersione perfetta', 1]];
+const CRITTERS = [[30, '🐠', 20], [90, '🐢', 75], [250, '🐡', 15], [450, '🐧', 80], [700, '🦈', 22], [1100, '🪼', 78], [1600, '🐋', 18], [2100, '🦑', 76], [2900, '🐙', 20], [3800, '🚢', 70], [4600, '🦐', 25], [5600, '🦀', 75], [6700, '🪸', 30]];
+
+const MAX_M = 7000, ROUNDS = 7, SECS = 25;
+const ppm = () => Math.max(0.5, Math.min(1.1, innerHeight / 700)); // pixel per metro
+const today = () => new Date().toLocaleDateString('sv');
+function rng(seed) { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// [punti, risposta riconosciuta]; tollera articoli, accenti e un errore di battitura nelle parole lunghe.
+function judge(q, ans) {
+  const k = key(ans); if (!k) return [0, null];
+  for (let t = 0; t < 4; t++) for (const x of q[t + 1].split(',')) {
+    const xk = key(x);
+    if (xk === k || (xk.length >= 6 && lev(xk, k) <= 1)) return [TIERS[t][0], x.trim()];
+  }
+  return [0, null];
+}
+console.assert(judge(QS[0], 'la Mozarella')[0] === 10 && judge(QS[0], 'Bagòss')[0] === 100 && judge(QS[10], 'tiramisù')[0] === 10, 'judge');
+
+function buildScene() {
+  const p = ppm(); document.documentElement.style.setProperty('--ppm', p);
+  $('scene').innerHTML = '<div class="sky"></div>' +
+    MARKS.map(([m, t, z], i) => `<div class="mark ${z ? 'zone' : ''} ${i % 2 ? 'r' : ''}" style="top:${m * p}px">${m.toLocaleString('it-IT')} m — ${t}</div>`).join('') +
+    CRITTERS.map(([m, e, x]) => `<div class="crit" style="top:${m * p}px;left:${x}%">${e}</div>`).join('') + '<div class="floor"></div>';
+}
+
+let set, i, total, answered, timer, left, daily, picks;
+function meters() { return Math.min(MAX_M, total * 10); }
+function zoneOf(m) { return m >= 6000 ? 'zona adale' : m >= 4000 ? 'zona abissale' : m >= 1000 ? 'zona di mezzanotte' : m >= 200 ? 'zona del crepuscolo' : m > 0 ? 'zona illuminata' : 'superficie'; }
+function dive() {
+  const m = meters();
+  $('scene').style.transform = `translateY(${innerHeight * 0.34 - m * ppm()}px)`;
+  $('depth').textContent = `${m.toLocaleString('it-IT')} m`; $('zone').textContent = zoneOf(m);
+  $('score').textContent = `Punti: ${total}`;
+}
+
+function begin(isDaily) {
+  daily = isDaily;
+  const r = daily ? rng('abyss-' + today()) : Math.random;
+  const pool = [...QS]; set = [];
+  while (set.length < ROUNDS) set.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  i = 0; total = 0; picks = [];
+  $('start').hidden = true; $('endPanel').hidden = true; $('hud').hidden = false; $('panel').hidden = false; $('diver').hidden = false;
+  dive(); show();
+}
+
+function show() {
+  answered = false; left = SECS;
+  $('round').textContent = `Domanda ${i + 1}/${ROUNDS}`;
+  $('mode').textContent = daily ? `Immersione del ${new Date().toLocaleDateString('it-IT')}` : 'Immersione libera';
+  $('q').textContent = set[i][0];
+  $('guess').value = ''; $('guess').disabled = false; $('go').disabled = false;
+  $('res').textContent = ''; $('next').hidden = true; $('guess').focus();
+  clearInterval(timer); $('bar').style.width = '100%';
+  timer = setInterval(() => { left -= 0.1; $('bar').style.width = Math.max(0, 100 * left / SECS) + '%'; if (left <= 0) answer(true); }, 100);
+}
+
+function blub(t) { $('blub').textContent = t; $('blub').style.opacity = 1; setTimeout(() => $('blub').style.opacity = 0, 1500); }
+
+function answer(timeout) {
+  if (answered || document.querySelector('dialog[open]') && !timeout) return;
+  answered = true; clearInterval(timer);
+  const typed = $('guess').value.trim();
+  const [p, matched] = timeout ? [0, null] : judge(set[i], typed);
+  total += p; picks.push({ typed, matched, p });
+  const tier = TIERS.find(t => t[0] === p);
+  $('res').innerHTML = timeout ? '<b>⏱ Tempo scaduto</b>' : p ? `<b>${tier[2]} ${tier[1]}! +${p}</b> <small>«${matched}» · giù di ${p * 10} m</small>` : `<b>Non valida</b> <small>non è tra le risposte che conosco</small>`;
+  if (p) blub(p >= 60 ? 'blub blub!' : 'blub!');
+  $('guess').disabled = true; $('go').disabled = true;
+  $('next').hidden = false; $('next').textContent = i === ROUNDS - 1 ? 'Risali e guarda il risultato ▲' : 'Continua a scendere ▼'; $('next').focus();
+  dive();
+}
+
+function finish() {
+  $('panel').hidden = true; $('endPanel').hidden = false;
+  const m = meters();
+  if (daily) LS.setItem('abyss-daily-' + today(), total);
+  const best = Math.max(total, +(LS.getItem('abyss-best') || 0)); LS.setItem('abyss-best', best);
+  $('endTitle').textContent = `Sei sceso a ${m.toLocaleString('it-IT')} metri`;
+  $('endSub').textContent = `${total} punti su 700 · ${zoneOf(m)} · record: ${best} punti`;
+  $('sheet').innerHTML = '<b>Foglio delle risposte</b>' + set.map((q, k) => `<div class="q"><b>${q[0]}</b> — tu: ${picks[k].typed ? '«' + picks[k].typed.replace(/</g, '&lt;') + '» ' : '—'} (+${picks[k].p})` +
+    [3, 2, 1, 0].map(t => `<div class="t">${TIERS[t][2]} ${q[t + 1].split(',').map(x => x.trim()).map(x => `<span class="${picks[k].matched === x ? 'me' : ''}">${x}</span>`).join('')}</div>`).join('') + '</div>').join('');
+}
+
+$('form').onsubmit = e => { e.preventDefault(); if (answered) $('next').click(); else if ($('guess').value.trim()) answer(false); };
+$('next').onclick = () => { if (++i < ROUNDS) show(); else finish(); };
+$('copyBtn').onclick = () => copyText(`Abyss ${daily ? today() : '(libera)'}: ${meters().toLocaleString('it-IT')} m\n` + picks.map(p => (TIERS.find(t => t[0] === p.p) || ['', '', '⬛'])[2]).join(''));
+$('again').onclick = startScreen;
+$('goDaily').onclick = () => begin(true);
+$('goFree').onclick = () => begin(false);
+
+function startScreen() {
+  $('panel').hidden = true; $('endPanel').hidden = true; $('hud').hidden = true; $('start').hidden = false; $('diver').hidden = true;
+  total = 0; dive();
+  const d = LS.getItem('abyss-daily-' + today());
+  $('goDaily').disabled = d != null;
+  $('dailyNote').textContent = d != null ? `Immersione di oggi già fatta: ${(d * 10).toLocaleString('it-IT')} m. Torna domani, o prova quella libera!` : '';
+}
+addEventListener('resize', () => { buildScene(); dive(); });
+buildScene(); startScreen();
+</script>
+</body>
+</html>

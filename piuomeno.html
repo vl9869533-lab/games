@@ -6,33 +6,78 @@
 <title>Higher or Lower</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  #cat { font-size:20px; font-weight:700; text-align:center; }
-  .pair { display:flex; gap:12px; width:100%; align-items:stretch; }
-  .opt { flex:1; min-height:160px; font-size:20px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:2px solid var(--line); background:var(--tile); border-radius:14px; }
-  .opt small { font-size:15px; font-weight:500; min-height:20px; }
-  .or { align-self:center; font-weight:700; color:var(--no); }
-  #score { font-size:15px; }
-  select { font-size:15px; }
+  #menu { width:100%; max-width:900px; padding:16px; display:flex; flex-direction:column; gap:14px; align-items:center; }
+  #menu h2 { margin:4px 0 0; text-align:center; }
+  .daily { width:100%; padding:20px; border-radius:16px; background:linear-gradient(120deg, #1f8a70, #146b8a); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .daily b { font-size:22px; }
+  .daily button { background:#fff; color:#146b8a; font-weight:700; font-size:16px; padding:10px 20px; }
+  .cats { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; width:100%; }
+  .cats button { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:16px; border-radius:14px; color:#fff; text-align:left; min-height:110px; font-size:16px; font-weight:700; }
+  .cats button .e { font-size:34px; }
+  .cats button small { font-weight:500; opacity:.9; font-size:12px; }
+
+  #game { position:fixed; inset:0; display:flex; flex-direction:column; background:#111; z-index:5; }
+  #game .bar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; color:#fff; font-weight:700; background:rgba(0,0,0,.35); position:absolute; top:0; left:0; right:0; z-index:3; }
+  #game .bar button { background:rgba(255,255,255,.15); color:#fff; }
+  .stage { flex:1; position:relative; overflow:hidden; }
+  .track { position:absolute; inset:0; display:flex; transition: transform .6s ease; }
+  .track.noanim { transition:none; }
+  .side { flex:0 0 50%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:60px 20px 30px; color:#fff; text-align:center; text-shadow:0 2px 6px rgba(0,0,0,.35); }
+  .side .e { font-size:clamp(60px, 12vw, 120px); line-height:1; text-shadow:none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)); }
+  .side .n { font-size:clamp(22px, 3.6vw, 38px); font-weight:800; line-height:1.15; }
+  .side .h { font-size:16px; opacity:.9; }
+  .side .v { font-size:clamp(34px, 6vw, 60px); font-weight:900; color:#ffe066; line-height:1; }
+  .side .u { font-size:15px; opacity:.9; }
+  .side .btns { display:flex; flex-direction:column; gap:10px; margin-top:6px; }
+  .side .btns button { width:190px; padding:12px; font-size:18px; font-weight:800; border-radius:40px; background:transparent; color:#fff; border:2px solid #fff; }
+  .side .btns button:hover { background:#fff; color:#222; }
+  .vs { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:72px; height:72px; border-radius:50%; background:#fff; color:#222; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:22px; z-index:2; box-shadow:0 4px 16px rgba(0,0,0,.35); transition: background .3s, transform .3s; }
+  .vs.good { background:#1f8a70; color:#fff; transform:translate(-50%,-50%) scale(1.15); }
+  .vs.badv { background:#c0392b; color:#fff; transform:translate(-50%,-50%) scale(1.15); }
+  .note { position:absolute; bottom:8px; left:0; right:0; text-align:center; font-size:11px; color:rgba(255,255,255,.7); z-index:3; }
+  @media (max-width:700px) {
+    .track { flex-direction:column; }
+    .side { flex:0 0 50%; padding:46px 14px 12px; gap:4px; }
+    .side .btns { flex-direction:row; }
+    .side .btns button { width:130px; padding:10px; font-size:16px; }
+    .vs { width:56px; height:56px; font-size:18px; }
+  }
+
+  #over { position:fixed; inset:0; z-index:6; background:rgba(0,0,0,.75); display:flex; align-items:center; justify-content:center; }
+  #over .box { background:var(--tile); color:var(--ink); border-radius:16px; padding:26px; text-align:center; max-width:340px; width:90%; }
+  #over .big { font-size:64px; font-weight:900; color:var(--ok); line-height:1; }
+  #over .btns { display:flex; gap:8px; justify-content:center; margin-top:14px; }
+  @media (prefers-reduced-motion: reduce) { .track { transition:none; } }
 </style>
 </head>
 <body>
-<main>
-  <select id="catSel" aria-label="Categoria"></select>
-  <div id="cat"></div>
-  <div class="pair">
-    <button class="opt" id="a"></button>
-    <span class="or">o</span>
-    <button class="opt" id="b"></button>
+<div id="menu">
+  <h2>Scegli una categoria</h2>
+  <div class="daily"><div><b>📅 Sfida del giorno</b><br><span id="dailyInfo">10 domande, le stesse per tutti oggi</span></div><button id="dailyBtn">Gioca!</button></div>
+  <div class="cats" id="cats"></div>
+  <p style="font-size:12px;color:var(--no);text-align:center">Valori approssimativi da fonti pubbliche: possono cambiare di poco nel tempo.</p>
+</div>
+
+<div id="game" hidden>
+  <div class="bar"><button id="back">← Categorie</button><span id="cat"></span><span id="score"></span></div>
+  <div class="stage"><div class="track" id="track"></div><div class="vs" id="vs">VS</div></div>
+  <div class="note">Valori approssimativi</div>
+</div>
+
+<div id="over" hidden>
+  <div class="box">
+    <div id="overTitle">Hai sbagliato!</div>
+    <div class="big" id="overScore">0</div>
+    <div>punti</div>
+    <p id="overBest"></p>
+    <div class="btns"><button id="menuBtn">Categorie</button><button class="primary" id="retry">Riprova</button></div>
   </div>
-  <div id="msg"></div>
-  <div id="score"></div>
-  <button id="next" class="primary" hidden>Avanti</button>
-  <p style="font-size:12px;color:var(--no);text-align:center">Valori arrotondati da fonti pubbliche (ISTAT e simili): possono cambiare di poco nel tempo.</p>
-</main>
+</div>
 
 <dialog id="help">
   <h2>Come si gioca</h2>
-  <p>Due cose della stessa categoria: clicca quella che ha <b>di più</b>. Ogni risposta giusta allunga la serie, al primo errore si ricomincia.</p>
+  <p>Scegli una categoria. A sinistra vedi un elemento con il suo valore; a destra un altro. Il suo valore è <b>più</b> alto o <b>più</b> basso?</p>
+  <p>Ogni risposta giusta vale un punto e la carta di destra passa a sinistra. Al primo errore la partita finisce. La <b>sfida del giorno</b> ha 10 domande, le stesse per tutti. Puoi usare anche le frecce ▲ ▼ della tastiera.</p>
   <form method="dialog"><button>Gioca</button></form>
 </dialog>
 
@@ -40,72 +85,134 @@
 <script>
 header('Higher or Lower', 'help');
 
-const DATA = {
-  'Abitanti della città': { unit: 'abitanti', items: { Roma: 2750000, Milano: 1370000, Napoli: 910000, Torino: 840000, Palermo: 630000, Genova: 560000, Bologna: 390000, Firenze: 360000, Bari: 320000, Catania: 300000, Venezia: 250000, Messina: 220000, Trieste: 200000, Taranto: 190000, 'Reggio Calabria': 170000, Perugia: 162000, Cagliari: 148000, Pescara: 118000, Trento: 118000, Lecce: 94000, Siena: 53000, Matera: 59000, Aosta: 33000 } },
-  'Altezza della montagna': { unit: 'metri', items: { Everest: 8849, K2: 8611, Aconcagua: 6961, Kilimangiaro: 5895, 'Monte Bianco': 4806, 'Monte Rosa': 4634, Cervino: 4478, 'Gran Paradiso': 4061, Marmolada: 3343, 'Gran Sasso': 2912, 'Monte Olimpo': 2918, 'Monte Cimone': 2165, Vesuvio: 1281, 'Fuji': 3776 } },
-  'Lunghezza del fiume': { unit: 'km', items: { Nilo: 6650, Amazzoni: 6400, 'Fiume Azzurro': 6300, Mississippi: 3730, Volga: 3530, Danubio: 2850, 'Reno (Germania)': 1233, Senna: 777, Po: 652, Adige: 410, Tevere: 405, Tamigi: 346, Adda: 313, Arno: 241 } },
-  'Superficie della regione': { unit: 'km²', items: { Sicilia: 25700, Piemonte: 25400, Sardegna: 24100, Lombardia: 23900, Toscana: 23000, 'Emilia-Romagna': 22500, Puglia: 19500, Veneto: 18300, Lazio: 17200, Calabria: 15200, Campania: 13700, 'Trentino-Alto Adige': 13600, Abruzzo: 10800, Basilicata: 10100, Marche: 9400, Umbria: 8500, 'Friuli-Venezia Giulia': 7900, Liguria: 5400, Molise: 4500, "Valle d'Aosta": 3300 } },
+// [emoji, nome, valore]
+const CATS = {
+  citta: { name: 'Città italiane', e: '🏙️', color: '#c0392b', h: 'ha', u: 'abitanti', items: [['🏛️', 'Roma', 2750000], ['🏙️', 'Milano', 1370000], ['🍕', 'Napoli', 910000], ['🚗', 'Torino', 840000], ['🍋', 'Palermo', 630000], ['⚓', 'Genova', 560000], ['🍝', 'Bologna', 390000], ['🌸', 'Firenze', 360000], ['🌊', 'Bari', 320000], ['🌋', 'Catania', 300000], ['🛶', 'Venezia', 250000], ['🌉', 'Messina', 220000], ['☕', 'Trieste', 200000], ['🏭', 'Taranto', 190000], ['🏺', 'Reggio Calabria', 170000], ['🍫', 'Perugia', 162000], ['🏖️', 'Cagliari', 148000], ['🎉', 'Pescara', 118000], ['🏔️', 'Trento', 118000], ['🎭', 'Lecce', 94000], ['🪨', 'Matera', 59000], ['🐎', 'Siena', 53000], ['⛰️', 'Aosta', 33000]] },
+  paesi: { name: 'Paesi del mondo', e: '🌍', color: '#146b8a', h: 'ha', u: 'abitanti', items: [['🐉', 'Cina', 1410000000], ['🐘', 'India', 1440000000], ['🗽', 'Stati Uniti', 335000000], ['🌴', 'Indonesia', 278000000], ['🏏', 'Pakistan', 240000000], ['🦅', 'Nigeria', 225000000], ['⚽', 'Brasile', 216000000], ['🛺', 'Bangladesh', 173000000], ['🪆', 'Russia', 144000000], ['🌮', 'Messico', 129000000], ['🗾', 'Giappone', 124000000], ['☕', 'Etiopia', 126000000], ['🥭', 'Filippine', 115000000], ['🐫', 'Egitto', 113000000], ['🍜', 'Vietnam', 100000000], ['🥨', 'Germania', 84000000], ['🧿', 'Turchia', 85000000], ['🥖', 'Francia', 68000000], ['💂', 'Regno Unito', 68000000], ['🍝', 'Italia', 59000000], ['💃', 'Spagna', 48000000], ['🧉', 'Argentina', 46000000], ['🍁', 'Canada', 40000000], ['🦘', 'Australia', 27000000], ['🌷', 'Paesi Bassi', 18000000], ['🍟', 'Belgio', 11800000], ['🏛️', 'Grecia', 10400000], ['🧀', 'Svizzera', 8900000], ['🎻', 'Austria', 9100000], ['🦌', 'Norvegia', 5500000], ['☘️', 'Irlanda', 5300000], ['🌋', 'Islanda', 390000], ['⛪', 'Malta', 540000], ['🏰', 'San Marino', 34000], ['🎰', 'Monaco', 39000]] },
+  monti: { name: 'Montagne', e: '🏔️', color: '#4a6fa5', h: 'è alta', u: 'metri', items: [['🏔️', 'Everest', 8849], ['🏔️', 'K2', 8611], ['🦙', 'Aconcagua', 6961], ['🦒', 'Kilimangiaro', 5895], ['⛷️', 'Monte Bianco', 4806], ['🏔️', 'Monte Rosa', 4634], ['🔺', 'Cervino', 4478], ['🦌', 'Gran Paradiso', 4061], ['❄️', 'Marmolada', 3343], ['🗻', 'Fuji', 3776], ['⛰️', 'Gran Sasso', 2912], ['⚡', 'Monte Olimpo', 2918], ['🌲', 'Monte Cimone', 2165], ['🌋', 'Vesuvio', 1281]] },
+  fiumi: { name: 'Fiumi', e: '🌊', color: '#1a7f9c', h: 'è lungo', u: 'km', items: [['🐊', 'Nilo', 6650], ['🦜', 'Rio delle Amazzoni', 6400], ['🐼', 'Fiume Azzurro', 6300], ['🚢', 'Mississippi', 3730], ['🪆', 'Volga', 3530], ['🎼', 'Danubio', 2850], ['🍺', 'Reno', 1233], ['🗼', 'Senna', 777], ['🌾', 'Po', 652], ['🍇', 'Adige', 410], ['🏛️', 'Tevere', 405], ['💂', 'Tamigi', 346], ['🏞️', 'Adda', 313], ['🌸', 'Arno', 241]] },
+  regioni: { name: 'Regioni italiane', e: '🗺️', color: '#2e8b57', h: 'misura', u: 'km²', items: [['🍋', 'Sicilia', 25700], ['🍷', 'Piemonte', 25400], ['🐑', 'Sardegna', 24100], ['🏙️', 'Lombardia', 23900], ['🌻', 'Toscana', 23000], ['🧀', 'Emilia-Romagna', 22500], ['🫒', 'Puglia', 19500], ['🛶', 'Veneto', 18300], ['🏛️', 'Lazio', 17200], ['🌶️', 'Calabria', 15200], ['🍕', 'Campania', 13700], ['🍎', 'Trentino-Alto Adige', 13600], ['🐻', 'Abruzzo', 10800], ['🪨', 'Basilicata', 10100], ['⛪', 'Marche', 9400], ['🍫', 'Umbria', 8500], ['🍷', 'Friuli-Venezia Giulia', 7900], ['⚓', 'Liguria', 5400], ['🐄', 'Molise', 4500], ['⛰️', "Valle d'Aosta", 3300]] },
+  spazio: { name: 'Spazio', e: '🪐', color: '#3b2a6b', h: 'ha un diametro di', u: 'km', items: [['☀️', 'Sole', 1392700], ['🟠', 'Giove', 139820], ['🪐', 'Saturno', 116460], ['🔵', 'Urano', 50724], ['🔷', 'Nettuno', 49244], ['🌍', 'Terra', 12742], ['🟡', 'Venere', 12104], ['🔴', 'Marte', 6779], ['🌑', 'Ganimede (luna di Giove)', 5268], ['🟤', 'Titano (luna di Saturno)', 5150], ['⚫', 'Mercurio', 4879], ['🌘', 'Callisto (luna di Giove)', 4821], ['🌕', 'Luna', 3475], ['🟨', 'Io (luna di Giove)', 3643], ['🧊', 'Europa (luna di Giove)', 3122], ['❄️', 'Plutone', 2377]] },
+  edifici: { name: 'Edifici e monumenti', e: '🗼', color: '#8a5a2b', h: 'è alto', u: 'metri', items: [['🏙️', 'Burj Khalifa (Dubai)', 828], ['🗼', 'Tokyo Skytree', 634], ['🌆', 'Shanghai Tower', 632], ['📡', 'CN Tower (Toronto)', 553], ['🏢', 'One World Trade Center', 541], ['🏯', 'Taipei 101', 508], ['🏢', 'Torri Petronas', 452], ['🏙️', 'Empire State Building (tetto)', 381], ['🗼', 'Torre Eiffel', 330], ['🏢', 'Torre UniCredit (Milano)', 231], ['🏛️', 'Mole Antonelliana', 167], ['🔺', 'Grande Piramide di Giza', 139], ['⛪', 'Cupola di San Pietro', 136], ['⛪', 'Duomo di Milano', 108], ['🔔', 'Campanile di San Marco', 99], ['🕰️', 'Big Ben', 96], ['🗽', 'Statua della Libertà (con piedistallo)', 93], ['🗼', 'Torre di Pisa', 56], ['🏟️', 'Colosseo', 48], ['✝️', 'Cristo Redentore (solo statua)', 30]] },
+  animali: { name: 'Peso degli animali', e: '🐘', color: '#6b8e23', h: 'pesa', u: 'kg', items: [['🐋', 'Balenottera azzurra', 150000], ['🐘', 'Elefante africano', 6000], ['🦏', 'Rinoceronte bianco', 2300], ['🦛', 'Ippopotamo', 1500], ['🦒', 'Giraffa', 1200], ['🐄', 'Mucca', 700], ['🐎', 'Cavallo', 500], ['🐻‍❄️', 'Orso polare', 450], ['🐅', 'Tigre', 220], ['🦁', 'Leone', 190], ['🦍', 'Gorilla', 160], ['🦤', 'Struzzo', 120], ['🦘', 'Canguro rosso', 85], ['🐆', 'Ghepardo', 50], ['🐺', 'Lupo', 40], ['🐧', 'Pinguino imperatore', 30], ['🦅', 'Aquila reale', 5], ['🐈', 'Gatto', 4.5], ['🐔', 'Gallina', 2.5], ['🐇', 'Coniglio', 2], ['🐦', 'Colibrì', 0.004]] },
+  cibo: { name: 'Calorie', e: '🍫', color: '#b5651d', h: 'ha, ogni 100 grammi,', u: 'calorie', items: [['🫒', "Olio d'oliva", 884], ['🧈', 'Burro', 717], ['🌰', 'Noci', 654], ['🍫', 'Cioccolato fondente', 546], ['🧀', 'Parmigiano', 392], ['🍬', 'Zucchero', 387], ['🍝', 'Pasta (cruda)', 371], ['🍚', 'Riso (crudo)', 360], ['🍞', 'Pane', 265], ['🍕', 'Pizza margherita', 270], ['🥛', 'Mozzarella', 280], ['🐟', 'Salmone', 208], ['🍗', 'Petto di pollo (cotto)', 165], ['🥚', 'Uovo', 155], ['🍌', 'Banana', 89], ['🥔', 'Patate', 77], ['🍎', 'Mela', 52], ['🥕', 'Carota', 41], ['🥬', 'Lattuga', 15]] },
+  film: { name: 'Durata dei film', e: '🎬', color: '#7a1f3d', h: 'dura', u: 'minuti', items: [['🌪️', 'Via col vento', 238], ['💍', 'Il ritorno del re', 201], ['🚢', 'Titanic', 195], ['🦸', 'Avengers: Endgame', 181], ['💣', 'Oppenheimer', 180], ['🌹', 'Il Padrino', 175], ['🪐', 'Interstellar', 169], ['🌳', 'Avatar', 162], ['💼', 'Pulp Fiction', 154], ['🌀', 'Inception', 148], ['🪶', 'Forrest Gump', 142], ['💊', 'Matrix', 136], ['🦖', 'Jurassic Park', 127], ['⏰', 'Ritorno al futuro', 116], ['🎈', 'La vita è bella', 116], ['👽', 'E.T.', 115], ['❄️', 'Frozen', 102], ['🏠', 'Up', 96], ['🟢', 'Shrek', 90], ['🦁', 'Il re leone (1994)', 88], ['🤠', 'Toy Story', 81]] },
 };
 
-const fmt = (v, unit) => v.toLocaleString('it-IT') + ' ' + unit;
-let cat, left, right, streak = 0, locked = false;
+const fmt = v => v.toLocaleString('it-IT', { maximumFractionDigits: 3 });
+const today = () => new Date().toLocaleDateString('sv');
+// Generatore pseudocasuale con seme, per la sfida del giorno uguale per tutti.
+function rng(seed) { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const r1 = rng('2026-01-01'), r2 = rng('2026-01-01');
+console.assert(r1() === r2(), 'seme ripetibile');
 
-$('catSel').innerHTML = '<option value="">Tutte le categorie</option>' + Object.keys(DATA).map(c => `<option>${c}</option>`).join('');
-$('catSel').value = LS.getItem('pom-cat') || '';
-$('catSel').onchange = () => { LS.setItem('pom-cat', $('catSel').value); streak = 0; round(); };
+let catKey, rand, left, right, score, used, daily, dailyLeft, busy;
 
-// Coppia casuale con almeno il 15% di differenza, così gli arrotondamenti non decidono la risposta.
-function pickPair() {
-  const cats = $('catSel').value ? [$('catSel').value] : Object.keys(DATA);
-  for (;;) {
-    cat = cats[Math.floor(Math.random() * cats.length)];
-    const [x, y] = shuffle(Object.keys(DATA[cat].items)).slice(0, 2), it = DATA[cat].items;
-    if (Math.max(it[x], it[y]) / Math.min(it[x], it[y]) >= 1.15) return [x, y];
+// Prossimo elemento della categoria: diverso da quelli recenti e almeno 15% lontano dal valore a sinistra,
+// così gli arrotondamenti non decidono la risposta.
+function nextItem(cat, from) {
+  const items = CATS[cat].items;
+  for (let k = 0; k < 200; k++) {
+    const it = items[Math.floor(rand() * items.length)];
+    if (used.includes(it[1])) continue;
+    if (!from || Math.max(it[2], from[2]) / Math.min(it[2], from[2]) >= 1.15) return it;
   }
+  used = [from[1]]; return nextItem(cat, from);
 }
 
-function round() {
-  [left, right] = pickPair(); locked = false;
-  $('cat').textContent = cat + ': chi ne ha di più?';
-  for (const [id, name] of [['a', left], ['b', right]]) { $(id).className = 'opt'; $(id).innerHTML = `${name}<small></small>`; }
-  $('msg').textContent = ''; $('next').hidden = true;
-  showScore();
+function card(it, cat, reveal, vsName) {
+  const c = CATS[cat];
+  return `<div class="side" style="background:linear-gradient(160deg, ${c.color}, #111 140%)">
+    <div class="e">${it[0]}</div><div class="n">${it[1]}</div><div class="h">${c.h}</div>
+    ${reveal ? `<div class="v">${fmt(it[2])}</div><div class="u">${c.u}</div>`
+      : `<div class="btns"><button data-g="up">Più ▲</button><button data-g="down">Meno ▼</button></div><div class="u">${c.u} di ${vsName}</div>`}
+  </div>`;
 }
 
-function showScore() {
-  const best = +(LS.getItem('pom-best') || 0);
-  $('score').textContent = `Serie: ${streak} · Record: ${best}`;
+function render() {
+  const t = $('track');
+  t.classList.add('noanim'); t.style.transform = 'none';
+  t.innerHTML = card(left, catKey, true) + card(right, catKey, false, left[1]);
+  $('vs').className = 'vs'; $('vs').textContent = 'VS';
+  $('score').textContent = daily ? `${10 - dailyLeft + 1}/10 · Punti: ${score}` : `Punti: ${score} · Record: ${LS.getItem('hol-best-' + catKey) || 0}`;
+  $('cat').textContent = CATS[catKey].e + ' ' + CATS[catKey].name;
+  t.querySelectorAll('[data-g]').forEach(b => b.onclick = () => guess(b.dataset.g));
 }
 
-function choose(which) {
-  if (locked) return; locked = true;
-  const it = DATA[cat].items, unit = DATA[cat].unit;
-  const picked = which === 'a' ? left : right, other = which === 'a' ? right : left;
-  const ok = it[picked] > it[other];
-  $('a').querySelector('small').textContent = fmt(it[left], unit);
-  $('b').querySelector('small').textContent = fmt(it[right], unit);
-  $(which).classList.add(ok ? 'ok' : 'bad');
-  if (ok) {
-    streak++;
-    if (streak > +(LS.getItem('pom-best') || 0)) LS.setItem('pom-best', streak);
-    $('msg').textContent = 'Giusto!';
-  } else {
-    $('msg').textContent = `Sbagliato! Serie finita a ${streak}.`;
-    streak = 0;
-  }
-  showScore();
-  $('next').hidden = false; $('next').focus();
+function start(cat, isDaily) {
+  daily = isDaily; score = 0; busy = false;
+  rand = daily ? rng('hol-' + today()) : Math.random;
+  const keys = Object.keys(CATS);
+  if (daily) { dailyLeft = 10; catKey = keys[Math.floor(rand() * keys.length)]; } else catKey = cat;
+  used = []; left = nextItem(catKey); used.push(left[1]); right = nextItem(catKey, left); used.push(right[1]);
+  $('menu').hidden = true; $('over').hidden = true; $('game').hidden = false;
+  render();
 }
 
-$('a').onclick = () => choose('a');
-$('b').onclick = () => choose('b');
-$('next').onclick = round;
+function countUp(el, to) {
+  const t0 = performance.now(), dur = 700;
+  const step = now => { const f = Math.min(1, (now - t0) / dur); el.textContent = fmt(f < 1 ? Math.round(to * f * (2 - f)) : to); if (f < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+function guess(g) {
+  if (busy) return; busy = true;
+  const ok = g === 'up' ? right[2] >= left[2] : right[2] <= left[2];
+  const side = $('track').children[1];
+  side.querySelector('.btns').outerHTML = '<div class="v">0</div>';
+  side.querySelector('.u').textContent = CATS[catKey].u;
+  countUp(side.querySelector('.v'), right[2]);
+  setTimeout(() => {
+    $('vs').className = 'vs ' + (ok ? 'good' : 'badv'); $('vs').textContent = ok ? '✔' : '✘';
+    setTimeout(() => ok ? advance() : end(false), 800);
+  }, 750);
+}
+
+function advance() {
+  score++;
+  if (daily && --dailyLeft === 0) return end(true);
+  if (daily) { const keys = Object.keys(CATS); const k = keys[Math.floor(rand() * keys.length)]; if (k !== catKey) { catKey = k; used = []; left = nextItem(catKey); used.push(left[1]); right = nextItem(catKey, left); used.push(right[1]); busy = false; return render(); } }
+  const prev = right, nxt = nextItem(catKey, prev); used.push(nxt[1]);
+  if (used.length > 8) used.shift();
+  // La carta di destra scorre a sinistra e ne entra una nuova.
+  const t = $('track'), horizontal = getComputedStyle(t).flexDirection === 'row';
+  t.insertAdjacentHTML('beforeend', card(nxt, catKey, false, prev[1]));
+  t.classList.remove('noanim'); void t.offsetWidth;
+  t.style.transform = horizontal ? 'translateX(-50%)' : 'translateY(-50%)';
+  $('vs').className = 'vs'; $('vs').textContent = 'VS';
+  setTimeout(() => { left = prev; right = nxt; busy = false; render(); }, 620);
+}
+
+function end(completed) {
+  let best;
+  if (daily) { LS.setItem('hol-daily-' + today(), score); best = `Sfida del giorno: ${score}/10`; }
+  else { const k = 'hol-best-' + catKey, b = Math.max(score, +(LS.getItem(k) || 0)); LS.setItem(k, b); LS.setItem('pom-best', Math.max(b, +(LS.getItem('pom-best') || 0))); best = `Record in questa categoria: ${b}`; }
+  $('overTitle').textContent = completed ? 'Sfida completata!' : `Hai sbagliato! ${right[1]}: ${fmt(right[2])} ${CATS[catKey].u}`;
+  $('overScore').textContent = score;
+  $('overBest').textContent = best;
+  $('retry').hidden = daily;
+  $('over').hidden = false;
+}
+
+function menu() {
+  $('game').hidden = true; $('over').hidden = true; $('menu').hidden = false;
+  $('cats').innerHTML = Object.entries(CATS).map(([k, c]) => `<button data-c="${k}" style="background:linear-gradient(140deg, ${c.color}, #222 160%)"><span class="e">${c.e}</span>${c.name}<small>Record: ${LS.getItem('hol-best-' + k) || 0}</small></button>`).join('');
+  $('cats').querySelectorAll('[data-c]').forEach(b => b.onclick = () => start(b.dataset.c, false));
+  const d = LS.getItem('hol-daily-' + today());
+  $('dailyInfo').textContent = d != null ? `Già giocata oggi: ${d}/10. Torna domani!` : '10 domande, le stesse per tutti oggi';
+  $('dailyBtn').disabled = d != null;
+}
+
+$('dailyBtn').onclick = () => start(null, true);
+$('back').onclick = menu;
+$('menuBtn').onclick = menu;
+$('retry').onclick = () => start(catKey, false);
 document.addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]')) return;
-  if (e.key === 'ArrowLeft' || e.key === '1') choose('a');
-  if (e.key === 'ArrowRight' || e.key === '2') choose('b');
+  if ($('game').hidden || !$('over').hidden || document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowUp') { e.preventDefault(); guess('up'); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); guess('down'); }
 });
-round();
+menu();
 </script>
 </body>
 </html>

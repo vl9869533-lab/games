@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Abyss</title>
+<title>Globetrotter</title>
 <link rel="stylesheet" href="style.css">
 <style>
   .top { display:flex; justify-content:space-between; width:100%; font-weight:600; }
@@ -55,23 +55,6 @@
 <script>
 // Ogni domanda: [testo, ovvie(10), normali(30), rare(60), rarissime(100)], risposte separate da virgola.
 const GAMES = {
-  abyss: {
-    title: 'Abyss', rounds: 7, secs: 25, unit: 'm', perPoint: 10, icon: '🤿',
-    bg: 'linear-gradient(#7fd3f0, #1a5f8a 40%, #0b2340 75%, #02060f)',
-    help: '7 domande aperte, 25 secondi ciascuna. Ogni risposta giusta vale, ma quelle ovvie valgono poco: più la tua risposta è rara, più scendi negli abissi (1 punto = 10 metri).',
-    qs: [
-      ['Un formaggio italiano', 'parmigiano, mozzarella, gorgonzola, parmigiano reggiano', 'pecorino, ricotta, mascarpone, grana padano, grana, provolone, fontina, asiago, taleggio, stracchino', 'burrata, scamorza, caciocavallo, robiola, castelmagno, montasio, bitto, provola, squacquerone, crescenza, toma', 'bagoss, puzzone di moena, casu marzu, raschera, piave, bra, fiore sardo, ragusano, murazzano, formaggio di fossa, silter, casera, valtellina casera, vastedda, canestrato'],
-      ['Un tipo di pasta', 'spaghetti, penne, fusilli, lasagne', 'rigatoni, tagliatelle, farfalle, linguine, maccheroni, tortellini, ravioli, gnocchi', 'orecchiette, bucatini, paccheri, pappardelle, trofie, tagliolini, ditalini, conchiglie, mezze maniche, fettuccine, tortelloni', 'strozzapreti, pici, bigoli, malloreddus, corzetti, cavatelli, trenette, scialatielli, garganelli, fregola, lorighittas, tajarin, sagne, mafaldine, casarecce, culurgiones, anelletti, busiate, passatelli'],
-      ['Un frutto', 'mela, banana, arancia, pera, fragola', 'uva, pesca, kiwi, ciliegia, ananas, anguria, cocomero, limone, albicocca, melone, mandarino', 'mango, fico, prugna, susina, lampone, mirtillo, melograno, cachi, kaki, papaya, pompelmo, avocado, cocco, clementina, mora', 'litchi, maracuja, frutto della passione, nespola, giuggiola, corbezzolo, alchechengi, durian, rambutan, carambola, feijoa, guava, kumquat, sorba, mangostano, pitaya, ribes, uva spina, mela cotogna, cotogna'],
-      ['Uno strumento musicale', 'chitarra, pianoforte, piano, batteria, violino', 'flauto, tromba, sassofono, sax, basso, arpa, violoncello, clarinetto, fisarmonica', 'contrabbasso, oboe, trombone, viola, tuba, armonica, mandolino, ukulele, xilofono, tamburo, organo, banjo', 'fagotto, ottavino, clavicembalo, celesta, theremin, sitar, didgeridoo, cornamusa, zampogna, ocarina, marimba, glockenspiel, liuto, corno, corno inglese, salterio, launeddas, ghironda, vibrafono'],
-      ['Un pittore italiano', 'leonardo, leonardo da vinci, michelangelo, raffaello', 'caravaggio, botticelli, giotto, tiziano, modigliani', 'canaletto, tintoretto, mantegna, masaccio, piero della francesca, de chirico, giorgio de chirico, morandi, boccioni, parmigianino', 'artemisia gentileschi, gentileschi, beato angelico, paolo uccello, carpaccio, pontormo, lorenzo lotto, correggio, antonello da messina, giovanni bellini, bellini, veronese, guercino, balla, carra, lucio fontana, fontana, burri, segantini, fattori, hayez, tiepolo, cimabue, duccio, perugino, crivelli'],
-      ['Una regione italiana', 'lombardia, toscana, sicilia, lazio', 'piemonte, veneto, campania, puglia, sardegna, emilia romagna', 'liguria, calabria, marche, abruzzo, friuli venezia giulia, friuli, trentino alto adige, trentino, umbria', "molise, basilicata, valle d'aosta"],
-      ['Un animale che vive in mare', 'squalo, delfino, balena, pesce', 'polpo, medusa, tartaruga marina, tartaruga, granchio, foca, orca, tonno, stella marina', 'calamaro, aragosta, murena, razza, cavalluccio marino, tricheco, manta, seppia, riccio di mare, pesce spada, sardina, acciuga, alice', 'nautilus, narvalo, dugongo, lamantino, pesce luna, pesce palla, pesce pagliaccio, anemone, corallo, capodoglio, beluga, rana pescatrice, verdesca, pesce scorpione, oloturia, cetriolo di mare, krill, cernia, triglia, sogliola'],
-      ['Uno sport olimpico', 'calcio, nuoto, atletica, basket, pallacanestro, pallavolo, tennis', 'ciclismo, scherma, ginnastica, boxe, pugilato, judo, rugby, canottaggio, tuffi', "tiro con l'arco, lotta, sollevamento pesi, pallanuoto, equitazione, vela, golf, taekwondo, triathlon, hockey, pallamano, canoa, badminton", 'pentathlon moderno, pentathlon, nuoto artistico, nuoto sincronizzato, skateboard, surf, arrampicata, breaking, tiro a volo, beach volley, ping pong, tennistavolo, bmx, softball, baseball'],
-      ['Un colore', 'rosso, blu, verde, giallo, nero, bianco', 'arancione, viola, rosa, marrone, grigio, azzurro', 'beige, turchese, bordeaux, oro, argento, celeste, fucsia, lilla, indaco', 'ocra, magenta, ciano, carminio, cremisi, vermiglio, ecru, avorio, porpora, amaranto, glicine, ottanio, senape, terracotta, cobalto, smeraldo, antracite, salmone'],
-      ['Una città italiana capoluogo di regione', 'roma, milano, napoli, torino', 'firenze, venezia, bologna, palermo, genova, bari', 'cagliari, trieste, perugia, ancona, trento, catanzaro', "aosta, potenza, campobasso, l'aquila"],
-    ],
-  },
   globe: {
     title: 'Globetrotter', rounds: 5, secs: 30, unit: 'km', perPoint: 100, icon: '🧭',
     bg: 'linear-gradient(90deg, #e9dcb8, #cfe4c3 30%, #9ec9e3 60%, #e9dcb8)',
@@ -92,7 +75,7 @@ const GAMES = {
 };
 const TIERS = [[10, 'La più ovvia'], [30, 'Normale'], [60, 'Rara'], [100, 'Rarissima']];
 
-const G = GAMES[location.hash.slice(1)] || GAMES.abyss;
+const G = GAMES[location.hash.slice(1)] || GAMES.globe;
 document.title = G.title;
 $('helpText').textContent = G.help;
 $('depth').style.background = G.bg;
@@ -123,8 +106,7 @@ function judge(q, ans) {
   }
   return [0, null];
 }
-if (G.country) console.assert(judge(GAMES.globe.qs[0], "l'Olanda")[0] === 0 && judge(GAMES.globe.qs[0], 'Vanuatu')[0] === 100, 'judge paesi');
-else console.assert(judge(GAMES.abyss.qs[0], 'la Mozarella')[0] === 10 && judge(GAMES.abyss.qs[0], 'Bagòss')[0] === 100, 'judge');
+console.assert(judge(GAMES.globe.qs[0], "l'Olanda")[0] === 0 && judge(GAMES.globe.qs[0], 'Vanuatu')[0] === 100, 'judge paesi');
 
 let set, i, total, answered, timer, left;
 function newGame() { set = shuffle([...G.qs]).slice(0, G.rounds); i = 0; total = 0; show(); }

@@ -33,7 +33,7 @@ const GAMES = [
   ['melodie', '🎵', 'Melodies', "Riconosci la melodia dalle prime note.", () => statLine('melodie')],
   ['gradi', '📐', 'Degrees', "Indovina quanti gradi misura l'angolo, poi disegnalo.", () => statLine('gradi')],
   ['multi', '🧩', 'Multi Word', '2, 4 o 8 parole da indovinare tutte insieme.', () => { const s = ['multi-2', 'multi-4', 'multi-8'].map(getStats); const p = s.reduce((t, x) => t + x.played, 0); return p ? `${p} giocate` : ''; }],
-  ['rare.html#abyss', '🤿', 'Abyss', 'Domande aperte: più la risposta è rara, più scendi in profondità.', () => rec('abyss-best', 'Record', '/700')],
+  ['abyss', '🤿', 'Abyss', "Un'immersione negli abissi: più la risposta è rara, più scendi.", () => rec('abyss-best', 'Record', '/700')],
   ['rare.html#globe', '🧭', 'Globetrotter', 'Rispondi con un paese: i paesi più rari ti portano più lontano.', () => rec('globetrotter-best', 'Record', '/500')],
   ['guess.html#food', '🍽️', 'Food Atlas', 'Da quale paese viene questo piatto?', () => rec('food atlas-best', 'Record')],
   ['guess.html#time', '⏳', 'Time Machine', "Indovina l'anno e il paese di eventi storici.", () => rec('time machine-best', 'Record')],
