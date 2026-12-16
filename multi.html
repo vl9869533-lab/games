@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi Word</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  main { max-width:900px; padding:10px; gap:10px; }
+  .modes { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .modes button.on { background:var(--ok); color:#fff; }
+  #boards { display:grid; gap:10px; width:100%; justify-content:center; }
+  .board { display:grid; gap:3px; padding:6px; border-radius:10px; border:2px solid transparent; }
+  .board.solved { border-color:var(--ok); opacity:.75; }
+  .board.failed { border-color:var(--bad); }
+  .brow { display:grid; grid-template-columns:repeat(5, 1fr); gap:3px; }
+  .t { aspect-ratio:1; border:2px solid var(--line); background:var(--tile); border-radius:5px; display:flex; align-items:center; justify-content:center; font-weight:700; text-transform:uppercase; font-size:clamp(11px, 2.4vw, 20px); }
+  .t.ok, .t.near, .t.no { border-color:transparent; }
+  .key { position:relative; overflow:hidden; }
+  .key .seg { position:absolute; inset:0; display:grid; pointer-events:none; }
+  .key .seg i { display:block; }
+  .key span { position:relative; }
+  #msg { min-height:20px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="modes">
+    <button data-n="2">2 parole</button><button data-n="4">4 parole</button><button data-n="8">8 parole</button>
+    <button id="newBtn">↻ Nuova</button>
+  </div>
+  <div id="info"></div>
+  <div id="boards"></div>
+  <div id="msg"></div>
+</main>
+<div id="kb"></div>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>Ci sono più parole segrete da 5 lettere, ognuna nella sua griglia. Ogni parola che scrivi compare su <b>tutte</b> le griglie ancora aperte, colorata in base alla parola di quella griglia (verde = posto giusto, arancione = c'è ma altrove, grigio = non c'è).</p>
+  <p>Tentativi: 7 con 2 parole, 9 con 4, 13 con 8. Ogni tasto è diviso in pezzetti, uno per griglia.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<dialog id="end">
+  <h2 id="endTitle"></h2>
+  <div id="endBox"></div>
+  <form method="dialog"><button>Chiudi</button> <button id="again" class="primary">Nuova partita</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script src="words.js"></script>
+<script>
+header('Multi Word', 'help');
+
+const FIVE = WORDS.filter(w => w.length === 5);
+let n = +(LS.getItem('multi-n') || 4), answers, guesses, cur, over, solvedAt;
+const tries = () => n + 5;
+
+function newGame() {
+  answers = shuffle([...FIVE]).slice(0, n);
+  guesses = []; cur = ''; over = false; solvedAt = Array(n).fill(null);
+  document.querySelectorAll('.modes [data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
+  $('msg').textContent = '';
+  const cols = n === 2 ? 2 : n === 4 ? 2 : 4;
+  $('boards').style.gridTemplateColumns = `repeat(${cols}, minmax(0, ${n === 8 ? 140 : n === 4 ? 200 : 240}px))`;
+  draw();
+}
+
+function draw() {
+  $('info').textContent = `Tentativo ${Math.min(guesses.length + 1, tries())}/${tries()} · trovate ${solvedAt.filter(x => x != null).length}/${n}`;
+  $('boards').innerHTML = answers.map((ans, b) => {
+    const rows = [];
+    const upto = solvedAt[b] != null ? solvedAt[b] + 1 : guesses.length;
+    for (let r = 0; r < tries(); r++) {
+      let cells;
+      if (r < upto) { const res = score(guesses[r], ans); cells = [...guesses[r]].map((c, i) => `<div class="t ${res[i]}">${c}</div>`); }
+      else if (r === guesses.length && solvedAt[b] == null && !over) cells = [0, 1, 2, 3, 4].map(i => `<div class="t">${cur[i] || ''}</div>`);
+      else if (over && solvedAt[b] == null && r === guesses.length) cells = [...ans].map(c => `<div class="t bad">${c}</div>`);
+      else cells = Array(5).fill('<div class="t"></div>');
+      rows.push(`<div class="brow">${cells.join('')}</div>`);
+    }
+    return `<div class="board ${solvedAt[b] != null ? 'solved' : over ? 'failed' : ''}">${rows.join('')}</div>`;
+  }).join('');
+  drawKb();
+}
+
+// Colore migliore di una lettera su una griglia, considerando solo i tentativi fatti prima della soluzione.
+function keyColor(ch, b) {
+  const rank = { no: 1, near: 2, ok: 3 }; let best = null;
+  const upto = solvedAt[b] != null ? solvedAt[b] + 1 : guesses.length;
+  for (let r = 0; r < upto; r++) {
+    const res = score(guesses[r], answers[b]);
+    [...guesses[r]].forEach((c, i) => { if (c === ch && (!best || rank[res[i]] > rank[best])) best = res[i]; });
+  }
+  return best;
+}
+
+function drawKb() {
+  const kb = $('kb'); kb.innerHTML = '';
+  const cols = n === 2 ? 2 : n === 4 ? 2 : 2, rows = n / cols;
+  ['qwertyuiop', 'asdfghjkl', '⏎zxcvbnm⌫'].forEach(line => {
+    const r = document.createElement('div'); r.className = 'krow';
+    for (const ch of line) {
+      const b = document.createElement('button'), special = ch === '⏎' || ch === '⌫';
+      b.className = 'key' + (special ? ' wide' : '');
+      const segs = special ? '' : `<div class="seg" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${answers.map((_, k) => { const c = keyColor(ch, k); return `<i class="${c || ''}" style="${c ? '' : 'background:transparent'}"></i>`; }).join('')}</div>`;
+      b.innerHTML = segs + `<span>${ch === '⏎' ? 'INVIO' : ch}</span>`;
+      b.onclick = () => press(ch === '⏎' ? 'Enter' : ch === '⌫' ? 'Backspace' : ch);
+      r.appendChild(b);
+    }
+    kb.appendChild(r);
+  });
+}
+
+function press(k) {
+  if (over) return;
+  if (k === 'Backspace') { cur = cur.slice(0, -1); return draw(); }
+  if (k === 'Enter') return submit();
+  if (/^[a-z]$/i.test(k) && cur.length < 5) { cur += k.toLowerCase(); draw(); }
+}
+
+function submit() {
+  if (cur.length < 5) { $('msg').textContent = 'Servono 5 lettere'; return; }
+  // shortcut: nessun dizionario, qualsiasi sequenza di 5 lettere è accettata.
+  guesses.push(cur);
+  answers.forEach((a, b) => { if (solvedAt[b] == null && cur === a) solvedAt[b] = guesses.length - 1; });
+  cur = ''; $('msg').textContent = '';
+  const found = solvedAt.filter(x => x != null).length;
+  if (found === n || guesses.length >= tries()) {
+    over = true; draw();
+    const won = found === n, s = addStat('multi-' + n, won);
+    $('endTitle').textContent = won ? `Tutte e ${n} in ${guesses.length} tentativi!` : `Trovate ${found} su ${n}`;
+    $('endBox').innerHTML = `<p style="text-align:center">${answers.map(a => a.toUpperCase()).join(' · ')}</p>` + statsHtml(s);
+    setTimeout(() => $('end').showModal(), 400);
+  } else draw();
+}
+
+document.querySelectorAll('.modes [data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; LS.setItem('multi-n', n); newGame(); });
+$('newBtn').onclick = newGame;
+$('again').onclick = newGame;
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Enter' || e.key === 'Backspace' || /^[a-z]$/i.test(e.key)) { e.preventDefault(); document.activeElement?.blur(); press(e.key); }
+});
+newGame();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Higher or Lower</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #cat { font-size:20px; font-weight:700; text-align:center; }
+  .pair { display:flex; gap:12px; width:100%; align-items:stretch; }
+  .opt { flex:1; min-height:160px; font-size:20px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:2px solid var(--line); background:var(--tile); border-radius:14px; }
+  .opt small { font-size:15px; font-weight:500; min-height:20px; }
+  .or { align-self:center; font-weight:700; color:var(--no); }
+  #score { font-size:15px; }
+  select { font-size:15px; }
+</style>
+</head>
+<body>
+<main>
+  <select id="catSel" aria-label="Categoria"></select>
+  <div id="cat"></div>
+  <div class="pair">
+    <button class="opt" id="a"></button>
+    <span class="or">o</span>
+    <button class="opt" id="b"></button>
+  </div>
+  <div id="msg"></div>
+  <div id="score"></div>
+  <button id="next" class="primary" hidden>Avanti</button>
+  <p style="font-size:12px;color:var(--no);text-align:center">Valori arrotondati da fonti pubbliche (ISTAT e simili): possono cambiare di poco nel tempo.</p>
+</main>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>Due cose della stessa categoria: clicca quella che ha <b>di più</b>. Ogni risposta giusta allunga la serie, al primo errore si ricomincia.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script>
+header('Higher or Lower', 'help');
+
+const DATA = {
+  'Abitanti della città': { unit: 'abitanti', items: { Roma: 2750000, Milano: 1370000, Napoli: 910000, Torino: 840000, Palermo: 630000, Genova: 560000, Bologna: 390000, Firenze: 360000, Bari: 320000, Catania: 300000, Venezia: 250000, Messina: 220000, Trieste: 200000, Taranto: 190000, 'Reggio Calabria': 170000, Perugia: 162000, Cagliari: 148000, Pescara: 118000, Trento: 118000, Lecce: 94000, Siena: 53000, Matera: 59000, Aosta: 33000 } },
+  'Altezza della montagna': { unit: 'metri', items: { Everest: 8849, K2: 8611, Aconcagua: 6961, Kilimangiaro: 5895, 'Monte Bianco': 4806, 'Monte Rosa': 4634, Cervino: 4478, 'Gran Paradiso': 4061, Marmolada: 3343, 'Gran Sasso': 2912, 'Monte Olimpo': 2918, 'Monte Cimone': 2165, Vesuvio: 1281, 'Fuji': 3776 } },
+  'Lunghezza del fiume': { unit: 'km', items: { Nilo: 6650, Amazzoni: 6400, 'Fiume Azzurro': 6300, Mississippi: 3730, Volga: 3530, Danubio: 2850, 'Reno (Germania)': 1233, Senna: 777, Po: 652, Adige: 410, Tevere: 405, Tamigi: 346, Adda: 313, Arno: 241 } },
+  'Superficie della regione': { unit: 'km²', items: { Sicilia: 25700, Piemonte: 25400, Sardegna: 24100, Lombardia: 23900, Toscana: 23000, 'Emilia-Romagna': 22500, Puglia: 19500, Veneto: 18300, Lazio: 17200, Calabria: 15200, Campania: 13700, 'Trentino-Alto Adige': 13600, Abruzzo: 10800, Basilicata: 10100, Marche: 9400, Umbria: 8500, 'Friuli-Venezia Giulia': 7900, Liguria: 5400, Molise: 4500, "Valle d'Aosta": 3300 } },
+};
+
+const fmt = (v, unit) => v.toLocaleString('it-IT') + ' ' + unit;
+let cat, left, right, streak = 0, locked = false;
+
+$('catSel').innerHTML = '<option value="">Tutte le categorie</option>' + Object.keys(DATA).map(c => `<option>${c}</option>`).join('');
+$('catSel').value = LS.getItem('pom-cat') || '';
+$('catSel').onchange = () => { LS.setItem('pom-cat', $('catSel').value); streak = 0; round(); };
+
+// Coppia casuale con almeno il 15% di differenza, così gli arrotondamenti non decidono la risposta.
+function pickPair() {
+  const cats = $('catSel').value ? [$('catSel').value] : Object.keys(DATA);
+  for (;;) {
+    cat = cats[Math.floor(Math.random() * cats.length)];
+    const [x, y] = shuffle(Object.keys(DATA[cat].items)).slice(0, 2), it = DATA[cat].items;
+    if (Math.max(it[x], it[y]) / Math.min(it[x], it[y]) >= 1.15) return [x, y];
+  }
+}
+
+function round() {
+  [left, right] = pickPair(); locked = false;
+  $('cat').textContent = cat + ': chi ne ha di più?';
+  for (const [id, name] of [['a', left], ['b', right]]) { $(id).className = 'opt'; $(id).innerHTML = `${name}<small></small>`; }
+  $('msg').textContent = ''; $('next').hidden = true;
+  showScore();
+}
+
+function showScore() {
+  const best = +(LS.getItem('pom-best') || 0);
+  $('score').textContent = `Serie: ${streak} · Record: ${best}`;
+}
+
+function choose(which) {
+  if (locked) return; locked = true;
+  const it = DATA[cat].items, unit = DATA[cat].unit;
+  const picked = which === 'a' ? left : right, other = which === 'a' ? right : left;
+  const ok = it[picked] > it[other];
+  $('a').querySelector('small').textContent = fmt(it[left], unit);
+  $('b').querySelector('small').textContent = fmt(it[right], unit);
+  $(which).classList.add(ok ? 'ok' : 'bad');
+  if (ok) {
+    streak++;
+    if (streak > +(LS.getItem('pom-best') || 0)) LS.setItem('pom-best', streak);
+    $('msg').textContent = 'Giusto!';
+  } else {
+    $('msg').textContent = `Sbagliato! Serie finita a ${streak}.`;
+    streak = 0;
+  }
+  showScore();
+  $('next').hidden = false; $('next').focus();
+}
+
+$('a').onclick = () => choose('a');
+$('b').onclick = () => choose('b');
+$('next').onclick = round;
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowLeft' || e.key === '1') choose('a');
+  if (e.key === 'ArrowRight' || e.key === '2') choose('b');
+});
+round();
+</script>
+</body>
+</html>

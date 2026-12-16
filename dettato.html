@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictation</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .dots { display:flex; gap:8px; }
+  .dots span { width:30px; height:30px; border-radius:50%; background:var(--key); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  .speak { font-size:44px; width:110px; height:110px; border-radius:50%; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  form.g { display:flex; gap:8px; width:100%; }
+  form.g input { flex:1; text-transform:lowercase; }
+  #info { text-align:center; min-height:24px; font-style:italic; }
+  #warn { color:var(--bad); text-align:center; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="dots" id="dots"></div>
+  <button class="speak primary" id="say" title="Ascolta">🔊</button>
+  <div class="btns">
+    <button id="slow">🐢 Piano</button>
+    <button id="def">Definizione</button>
+    <button id="ex">Frase</button>
+  </div>
+  <div id="info"></div>
+  <form class="g" id="form"><input type="text" id="guess" placeholder="Scrivi la parola" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" id="go">Invio</button></form>
+  <div id="msg"></div>
+  <button id="next" class="primary" hidden>Avanti</button>
+  <div id="warn"></div>
+</main>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>Premi 🔊 e ascolta la parola, poi scrivila giusta. Le parole sono scelte apposta per le trappole dell'italiano: doppie, <i>cqu</i>, <i>gn/gli</i>, <i>cie/ce</i>.</p>
+  <p>5 parole per partita. Gli accenti contano.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<dialog id="end">
+  <h2 id="endTitle"></h2>
+  <div id="endBox"></div>
+  <form method="dialog"><button>Chiudi</button> <button id="again" class="primary">Nuova partita</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script>
+header('Dictation', 'help');
+
+// [parola, definizione, frase con ___ al posto della parola]
+const WORDS = [
+  ['soqquadro', 'Grande disordine.', 'Dopo la festa la casa era a ___.'],
+  ['acquario', 'Vasca di vetro per tenere i pesci.', 'Il pesce rosso nuota nell\'___.'],
+  ['coscienza', 'Consapevolezza di sé e del bene e del male.', 'Ho la ___ pulita.'],
+  ['scienza', 'Conoscenza basata su studio e verifica.', 'La ___ studia la natura.'],
+  ['ingegnere', 'Chi progetta ponti, macchine, edifici.', 'L\'___ ha disegnato il ponte.'],
+  ['efficiente', 'Che funziona bene e senza sprechi.', 'È un motore molto ___.'],
+  ['sufficiente', 'Abbastanza.', 'Il cibo è ___ per tutti.'],
+  ['superficie', 'La parte esterna di una cosa.', 'La ___ del lago era calma.'],
+  ['valigie', 'Borse da viaggio (plurale).', 'Abbiamo preparato le ___.'],
+  ['camicie', 'Indumenti con colletto e bottoni (plurale).', 'Ho stirato tre ___.'],
+  ['province', 'Suddivisioni delle regioni (plurale).', 'La Toscana ha dieci ___.'],
+  ['ciliegie', 'Piccoli frutti rossi (plurale).', 'Una ___ tira l\'altra.'],
+  ['aeroporto', 'Luogo dove atterrano gli aerei.', 'Siamo arrivati in ___ in anticipo.'],
+  ['pazienza', 'Capacità di aspettare senza agitarsi.', 'Ci vuole molta ___.'],
+  ['eccezione', 'Caso che non segue la regola.', 'Questa è un\'___.'],
+  ['accelerare', 'Aumentare la velocità.', 'Il pilota ha deciso di ___.'],
+  ['soddisfatto', 'Contento di come sono andate le cose.', 'Sono ___ del risultato.'],
+  ['innocuo', 'Che non fa male.', 'Quel ragno è ___.'],
+  ['taccuino', 'Piccolo quaderno per appunti.', 'Ho scritto tutto sul ___.'],
+  ['conoscenza', 'Ciò che si sa.', 'La ___ è potere.'],
+  ['igiene', 'Pulizia per la salute.', 'Lavarsi le mani fa parte dell\'___.'],
+  ['inquinamento', 'Sporcizia nell\'aria, nell\'acqua o nel suolo.', 'L\'___ danneggia il pianeta.'],
+  ['quaderno', 'Fogli rilegati per scrivere.', 'Apri il ___ a pagina dieci.'],
+  ['cuoco', 'Chi prepara da mangiare.', 'Il ___ ha preparato la pasta.'],
+  ['proficuo', 'Che porta vantaggi.', 'È stato un incontro ___.'],
+  ['obiettivo', 'Scopo da raggiungere.', 'Il mio ___ è vincere.'],
+  ['abbronzatura', 'Colore della pelle preso al sole.', 'Torno dal mare con una bella ___.'],
+  ['beneficenza', 'Aiuto dato a chi ha bisogno.', 'Hanno fatto una cena di ___.'],
+  ['ammobiliato', 'Che ha già i mobili.', 'Affittiamo un appartamento ___.'],
+  ['perché', 'Parola per chiedere o spiegare il motivo.', 'Non so ___ sia andato via.'],
+  ['più', 'In quantità maggiore.', 'Ne voglio ancora di ___.'],
+  ['caffè', 'Bevanda scura fatta con chicchi tostati.', 'Al mattino bevo un ___.'],
+  ['bagagliaio', 'Parte dell\'auto dove si mettono i bagagli.', 'Metti le borse nel ___.'],
+  ['famiglia', 'Genitori, figli e parenti.', 'A Natale si sta in ___.'],
+  ['sogliola', 'Pesce piatto di mare.', 'Per cena c\'è la ___.'],
+  ['cognome', 'Il nome di famiglia.', 'Scrivi nome e ___.'],
+];
+
+let voice = null;
+function loadVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => v.lang === 'it-IT') || vs.find(v => v.lang.startsWith('it')) || null;
+  $('warn').textContent = vs.length && !voice ? 'Nessuna voce italiana nel sistema: la pronuncia potrebbe essere strana.' : '';
+}
+if ('speechSynthesis' in window) { loadVoice(); speechSynthesis.onvoiceschanged = loadVoice; }
+else $('warn').textContent = 'Il browser non supporta la sintesi vocale: usa Definizione e Frase.';
+
+function speak(text, rate = 0.9) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'it-IT'; u.rate = rate; if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+let set, i, results, answered;
+function newGame() { set = shuffle([...WORDS]).slice(0, 5); i = 0; results = []; show(); }
+function show() {
+  answered = false;
+  $('dots').innerHTML = [0, 1, 2, 3, 4].map(k => `<span class="${results[k] === true ? 'ok' : results[k] === false ? 'bad' : ''}">${k + 1}</span>`).join('');
+  $('info').textContent = ''; $('msg').textContent = ''; $('guess').value = '';
+  $('next').hidden = true; $('go').disabled = false; $('guess').focus();
+  speak(set[i][0]);
+}
+
+$('say').onclick = () => speak(set[i][0]);
+$('slow').onclick = () => speak(set[i][0], 0.5);
+$('def').onclick = () => $('info').textContent = set[i][1];
+$('ex').onclick = () => { $('info').textContent = set[i][2]; speak(set[i][2].replace('___', set[i][0])); };
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if (answered) return $('next').click();
+  const g = $('guess').value.trim().toLowerCase();
+  if (!g) return;
+  answered = true;
+  const ok = g === set[i][0];
+  results[i] = ok;
+  $('msg').innerHTML = ok ? 'Giusto! ✔' : `Si scrive: <b>${set[i][0]}</b>`;
+  $('dots').children[i].className = ok ? 'ok' : 'bad';
+  $('go').disabled = true; $('next').hidden = false;
+  $('next').textContent = i === 4 ? 'Vedi il risultato' : 'Avanti';
+  $('next').focus();
+};
+
+$('next').onclick = () => {
+  if (++i < 5) return show();
+  const n = results.filter(Boolean).length;
+  const s = addStat('dettato', n === 5);
+  $('endTitle').textContent = `${n} su 5 giuste`;
+  $('endBox').innerHTML = statsHtml(s, ['Giocate', '% perfette', 'Serie', 'Record']);
+  $('end').showModal();
+};
+$('again').onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

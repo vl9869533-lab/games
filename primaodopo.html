@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before or After</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  form.g { display:flex; gap:8px; width:100%; }
+  form.g input { flex:1; }
+  .bound { font-size:22px; font-weight:700; padding:10px 14px; border-radius:10px; background:var(--tile); border:2px dashed var(--line); width:100%; text-align:center; }
+  .secret { font-size:16px; color:var(--no); text-align:center; }
+  #list { width:100%; display:flex; flex-direction:column; gap:4px; max-height:240px; overflow:auto; }
+  #list div { display:flex; justify-content:space-between; padding:6px 10px; border-radius:6px; background:var(--key); font-size:15px; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bound" id="lo">A</div>
+  <div class="secret" id="mid">la parola segreta è qui in mezzo</div>
+  <div class="bound" id="hi">Z</div>
+  <form class="g" id="form"><input type="text" id="guess" placeholder="Scrivi una parola…" autocomplete="off" autocapitalize="off"><button class="primary">Prova</button></form>
+  <div id="msg"></div>
+  <div class="btns"><button id="hintBtn">💡 Aiuto</button><button id="giveUp">Mi arrendo</button><button id="newBtn">↻ Nuova</button></div>
+  <div id="list"></div>
+</main>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>C'è una parola segreta. Scrivi una parola qualsiasi: ti dico se la segreta viene <b>prima</b> o <b>dopo</b> in ordine alfabetico.</p>
+  <p>I due riquadri mostrano i limiti: la segreta sta sempre in mezzo. Meno tentativi usi, meglio è. <b>Aiuto</b> svela una lettera alla volta, dall'inizio.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<dialog id="end">
+  <h2 id="endTitle"></h2>
+  <div id="endBox"></div>
+  <form method="dialog"><button>Chiudi</button> <button id="again" class="primary">Nuova partita</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script>
+header('Before or After', 'help');
+
+const SECRETS = `acqua albero amico anello angolo anno armadio arte autunno bambino banana barca bicicletta biscotto bosco bottiglia calcio camicia campagna candela cane cappello casa castello cavallo cena chiave chitarra cielo cinema cioccolato citta coltello coniglio corsa cucina cuore cuscino delfino dente divano dottore elefante erba estate famiglia farfalla festa finestra fiore foglia foresta formaggio fragola fuoco gatto gelato giardino giornale giraffa gomma inverno isola lampada lavagna letto libro limone luna lupo macchina mare matita medico mela montagna musica naso neve nuvola occhio ombrello orologio orso ospedale pane pantaloni parco patata pecora pesce pianoforte pioggia pizza pomodoro ponte porta quaderno ragno regalo ristorante sabbia sapone scarpa scuola sedia serpente sole specchio spiaggia stazione stella strada tavolo telefono tempesta treno uccello uovo vacanza valigia vento vestito viaggio vulcano zaino zucchero`.split(/\s+/);
+
+const cmp = (a, b) => a.localeCompare(b, 'it', { sensitivity: 'base' });
+console.assert(cmp('albero', 'zaino') < 0 && cmp('Casa', 'casa') === 0, 'ordine alfabetico');
+
+let secret, lo, hi, tries, hints, over;
+
+function newGame() {
+  secret = SECRETS[Math.floor(Math.random() * SECRETS.length)];
+  lo = null; hi = null; tries = []; hints = 0; over = false;
+  $('list').innerHTML = ''; $('msg').textContent = ''; $('guess').value = '';
+  draw(); $('guess').focus();
+}
+
+function draw() {
+  $('lo').textContent = lo ? '↓ dopo ' + lo.toUpperCase() : 'A…';
+  $('hi').textContent = hi ? '↑ prima di ' + hi.toUpperCase() : '…Z';
+  $('mid').textContent = over ? secret.toUpperCase() : hints ? `inizia con «${secret.slice(0, hints).toUpperCase()}»` : `${tries.length} tentativi · la parola segreta è qui in mezzo`;
+}
+
+function finish(won) {
+  over = true; draw();
+  const s = addStat('primaodopo', won);
+  $('endTitle').textContent = won ? `Trovata in ${tries.length} tentativi!` : `Era ${secret.toUpperCase()}`;
+  $('endBox').innerHTML = statsHtml(s);
+  $('end').showModal();
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if (over) return;
+  const g = norm($('guess').value);
+  if (!/^[a-z]{2,}$/.test(g)) { $('msg').textContent = 'Scrivi una parola (solo lettere).'; return; }
+  $('guess').value = '';
+  const c = cmp(g, secret);
+  tries.push(g);
+  if (c === 0) return finish(true);
+  if (c < 0) { if (!lo || cmp(g, lo) > 0) lo = g; } else { if (!hi || cmp(g, hi) < 0) hi = g; }
+  const out = (lo && cmp(g, lo) < 0 && c < 0) || (hi && cmp(g, hi) > 0 && c > 0);
+  $('msg').textContent = (c < 0 ? `La segreta viene DOPO «${g}»` : `La segreta viene PRIMA di «${g}»`) + (out ? ' (lo sapevi già!)' : '');
+  const d = document.createElement('div');
+  d.innerHTML = `<span>${tries.length}. ${g}</span><b>${c < 0 ? 'dopo ↓' : 'prima ↑'}</b>`;
+  $('list').prepend(d);
+  draw();
+};
+
+$('hintBtn').onclick = () => { if (!over && hints < secret.length - 1) { hints++; draw(); } };
+$('giveUp').onclick = () => { if (!over) finish(false); };
+$('newBtn').onclick = newGame;
+$('again').onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Melodies</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .play { font-size:40px; width:110px; height:110px; border-radius:50%; }
+  #steps { display:flex; gap:4px; width:100%; }
+  #steps span { flex:1; height:12px; border-radius:6px; background:var(--key); }
+  #steps span.on { background:var(--ok); }
+  #steps span.bad { background:var(--bad); }
+  #len { font-size:14px; color:var(--no); }
+  .g { display:flex; gap:8px; width:100%; flex-wrap:wrap; }
+  .g select { flex:1; min-width:200px; font-size:16px; }
+  #tries { width:100%; display:flex; flex-direction:column; gap:4px; }
+  #tries div { padding:6px 10px; border-radius:6px; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <button class="play primary" id="play" title="Ascolta">▶</button>
+  <div id="len"></div>
+  <div id="steps"></div>
+  <div class="g">
+    <select id="pick"><option value="">Scegli la melodia…</option></select>
+    <button class="primary" id="go">Indovina</button>
+    <button id="skip">Salta (+note)</button>
+  </div>
+  <div id="msg"></div>
+  <div id="tries"></div>
+  <button id="next" class="primary" hidden>Nuova melodia</button>
+</main>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>Premi ▶ e ascolta l'inizio di una melodia famosa. Scegli il titolo dall'elenco. Ogni risposta sbagliata (o <b>Salta</b>) sblocca qualche nota in più. Hai 6 tentativi.</p>
+  <p>Sono tutte melodie tradizionali o classiche, libere da diritti.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<dialog id="end">
+  <h2 id="endTitle"></h2>
+  <div id="endBox"></div>
+  <form method="dialog"><button>Chiudi</button> <button id="again" class="primary">Nuova melodia</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script>
+header('Melodies', 'help');
+
+// Nota:durata in battiti (1 = un quarto). Tutte di pubblico dominio.
+const TUNES = {
+  'Fra Martino': 'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2',
+  'Tanti auguri a te': 'G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4:2 F5:.75 F5:.25 E5 C5 D5 C5:2',
+  'Inno alla gioia (Beethoven)': 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2',
+  'Brilla brilla la stellina': 'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2',
+  'Jingle Bells': 'E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2',
+  'Bella ciao': 'E4:.5 A4:.5 B4:.5 C5:.5 A4:2 E4:.5 A4:.5 B4:.5 C5:.5 A4:2 E4:.5 A4:.5 B4:.5 C5 B4:.5 A4:.5 C5 B4:.5 A4:.5 E5 E5 E5:2',
+  'Per Elisa (Beethoven)': 'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4:1.5 C4:.5 E4:.5 A4:.5 B4:1.5 E4:.5 G#4:.5 B4:.5 C5:1.5',
+  'Marcia nuziale (Wagner)': 'C4 F4:.75 F4:.25 F4:2 C4 G4:.75 E4:.25 F4:2 C4 F4:.75 F4:.25 F4:2 C4 G4:.75 E4:.25 F4:2',
+  'Nella vecchia fattoria': 'G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3 D4 G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3',
+  'When the Saints Go Marching In': 'C4 E4 F4 G4:4 C4 E4 F4 G4:4 C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4',
+  'La cucaracha': 'C4:.5 C4:.5 C4:.5 F4:1.5 A4 C4:.5 C4:.5 C4:.5 F4:1.5 A4:2 F4 F4:.5 E4:.5 E4:.5 D4:.5 D4:.5 C4:2',
+};
+const STEPS = [2, 3, 5, 8, 12, 99]; // note sbloccate a ogni tentativo
+const BEAT = 0.38;
+
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function freq(n) {
+  const m = n.match(/^([A-G])(#?)(\d)$/);
+  const midi = 12 * (+m[3] + 1) + SEMI[m[1]] + (m[2] ? 1 : 0);
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+console.assert(Math.round(freq('A4')) === 440 && Math.round(freq('C4')) === 262, 'freq');
+const parseTune = s => s.split(' ').map(t => { const [n, d] = t.split(':'); return [freq(n), +(d || 1)]; });
+
+let ctx, title, notes, step, over, tries;
+function play() {
+  ctx ||= new AudioContext();
+  let t = ctx.currentTime + 0.05;
+  for (const [f, d] of notes.slice(0, STEPS[step])) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.3, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d * BEAT * 0.95);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + d * BEAT);
+    t += d * BEAT;
+  }
+}
+
+function draw() {
+  $('steps').innerHTML = STEPS.map((_, k) => `<span class="${k < tries.length ? 'bad' : k === tries.length && !over ? 'on' : ''}"></span>`).join('');
+  $('len').textContent = over ? '' : `Tentativo ${step + 1}/6 · ${Math.min(STEPS[step], notes.length)} note`;
+  $('tries').innerHTML = tries.map(t => `<div class="${t ? 'no' : ''}" style="${t ? '' : 'background:var(--key)'}">${t || 'Saltato'}</div>`).join('');
+}
+
+function newGame() {
+  const names = Object.keys(TUNES);
+  title = names[Math.floor(Math.random() * names.length)];
+  notes = parseTune(TUNES[title]); step = 0; over = false; tries = [];
+  $('pick').value = ''; $('msg').textContent = ''; $('next').hidden = true;
+  for (const b of ['go', 'skip', 'pick']) $(b).disabled = false;
+  draw();
+}
+
+function wrong(t) {
+  tries.push(t);
+  if (tries.length >= 6) return finish(false);
+  step++; draw(); play();
+}
+function finish(won) {
+  over = true; step = STEPS.length - 1; draw();
+  for (const b of ['go', 'skip', 'pick']) $(b).disabled = true;
+  $('next').hidden = false;
+  const s = addStat('melodie', won);
+  $('endTitle').textContent = won ? `Sì! Era «${title}»` : `Era «${title}»`;
+  $('endBox').innerHTML = `<p style="text-align:center">${won ? `Indovinata al tentativo ${tries.length + 1}` : 'Ascoltala tutta con ▶'}</p>` + statsHtml(s);
+  $('end').showModal();
+}
+
+$('pick').innerHTML += Object.keys(TUNES).sort((a, b) => a.localeCompare(b, 'it')).map(t => `<option>${t}</option>`).join('');
+$('play').onclick = play;
+$('go').onclick = () => {
+  const g = $('pick').value;
+  if (!g || over) return;
+  if (g === title) return finish(true);
+  $('msg').textContent = `No, non è «${g}»`;
+  wrong(g);
+};
+$('skip').onclick = () => { if (!over) { $('msg').textContent = ''; wrong(null); } };
+$('next').onclick = newGame;
+$('again').onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

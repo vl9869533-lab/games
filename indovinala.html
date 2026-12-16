@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Hunt</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #board { display:grid; gap:6px; margin:20px 0 10px; }
+  .row { display:grid; gap:6px; }
+  .tile { width:52px; height:52px; border:2px solid var(--line); background:var(--tile); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; text-transform:uppercase; }
+  .tile.filled { border-color:var(--no); }
+  .tile.ok, .tile.near, .tile.no { border-color:transparent; animation: flip .4s both; }
+  .tile.hint { border-color:var(--ok); color:var(--ok); }
+  @keyframes flip { 0%{transform:rotateX(90deg)} 100%{transform:rotateX(0)} }
+  .controls { display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap; justify-content:center; padding:0 10px; }
+  #len { min-width:28px; text-align:center; font-weight:700; font-size:18px; }
+  label { font-size:14px; display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .dist div { display:flex; gap:6px; align-items:center; margin:3px 0; font-size:13px; }
+  .dist span { background:var(--no); color:#fff; padding:1px 6px; border-radius:4px; min-width:20px; text-align:right; }
+  .dist span.cur { background:var(--ok); }
+  @media (max-width:420px) { .tile { width:42px; height:42px; font-size:20px; } }
+</style>
+</head>
+<body>
+<div id="board"></div>
+<div id="msg"></div>
+
+<div class="controls">
+  <label><input type="checkbox" id="hard"> Difficile</label>
+  <button id="hintBtn" title="Svela una lettera">💡 Aiuto</button>
+  <button id="dailyBtn">📅 Del giorno</button>
+  <button id="customBtn">Sfida un amico</button>
+  <button id="minus" aria-label="Meno lettere">−</button><span id="len">5</span><button id="plus" aria-label="Più lettere">+</button>
+  <button id="newBtn">↻ Nuova</button>
+  <button id="statsBtn" class="primary">Risultati</button>
+</div>
+
+<div id="kb"></div>
+
+<dialog id="help">
+  <h2>Come si gioca</h2>
+  <p>Scrivi una parola e premi INVIO. Hai 6 tentativi.</p>
+  <p><span class="tile ok" style="display:inline-flex;width:30px;height:30px;font-size:16px">a</span> lettera giusta al posto giusto<br>
+     <span class="tile near" style="display:inline-flex;width:30px;height:30px;font-size:16px">b</span> lettera presente ma in un altro punto<br>
+     <span class="tile no" style="display:inline-flex;width:30px;height:30px;font-size:16px">c</span> lettera assente</p>
+  <p><b>Del giorno</b>: la stessa parola per tutti, una volta al giorno. Con <b>−</b>/<b>+</b> scegli la lunghezza (3–8). In <b>Difficile</b> devi riusare gli indizi trovati. <b>Aiuto</b> svela una lettera (al massimo 2 per partita). <b>Sfida un amico</b> crea un codice con la tua parola segreta, da mandare a chi vuoi.</p>
+  <form method="dialog"><button>Gioca</button></form>
+</dialog>
+
+<dialog id="challengeDlg">
+  <h2>Sfida un amico</h2>
+  <p><b>Crea una sfida:</b> scrivi la parola segreta e manda il codice al tuo amico.</p>
+  <div style="display:flex;gap:6px"><input type="text" id="mkWord" placeholder="Parola (3–8 lettere)" autocomplete="off" style="flex:1"><button id="mkBtn" class="primary" type="button">Crea codice</button></div>
+  <p id="mkOut"></p>
+  <p><b>Hai ricevuto un codice?</b></p>
+  <div style="display:flex;gap:6px"><input type="text" id="codeIn" placeholder="Codice" autocomplete="off" style="flex:1;text-transform:uppercase"><button id="playBtn" class="primary" type="button">Gioca</button></div>
+  <p id="chMsg"></p>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="statsDlg">
+  <h2 id="statsTitle">Risultati</h2>
+  <div id="statsBox"></div>
+  <form method="dialog"><button>Chiudi</button> <button id="shareBtn" value="share" type="button">Condividi</button> <button value="again" class="primary">Nuova partita</button></form>
+</dialog>
+
+<script src="common.js"></script>
+<script src="words.js"></script>
+<script>
+header('Word Hunt', 'help');
+
+
+
+const TRIES = 6, MIN = 3, MAX = 8;
+
+
+let len = +(LS.getItem('len') || 5), answer, rows, cur, over, hints, fromLink = false, daily = false;
+const today = () => new Date().toLocaleDateString('sv'); // AAAA-MM-GG locale
+// Stessa parola per tutti nello stesso giorno: indice da un hash della data e della lunghezza.
+function dailyIndex(n) { let h = 0; for (const c of today() + len) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; }
+const keyState = {};
+
+// Codice sfida: la parola al contrario con ogni lettera spostata di 7, così non si legge a colpo d'occhio.
+const shift = (w, k) => [...w].reverse().map(c => String.fromCharCode((c.charCodeAt(0) - 97 + k + 26) % 26 + 97)).join('');
+const toCode = w => shift(w, 7).toUpperCase(), fromCode = c => shift(c.toLowerCase(), -7);
+console.assert(fromCode(toCode('rosso')) === 'rosso', 'codice sfida');
+let challenge = null;
+
+function pick() {
+  if (challenge) { const w = challenge; challenge = null; len = w.length; fromLink = true; return w; }
+  fromLink = false;
+  const list = WORDS.filter(w => w.length === len);
+  return list[daily ? dailyIndex(list.length) : Math.floor(Math.random() * list.length)];
+}
+
+function newGame() {
+  answer = pick();
+  rows = []; cur = ''; over = false; hints = {};
+  for (const k in keyState) delete keyState[k];
+  $('len').textContent = len;
+  $('msg').textContent = fromLink ? 'Sfida da un amico!' : daily ? `Parola del giorno (${len} lettere)` : '';
+  $('dailyBtn').classList.toggle('primary', daily);
+  const done = daily && LS.getItem('daily-' + today() + '-' + len);
+  if (done) { over = true; $('msg').textContent = `Parola del giorno già giocata: ${done}. Torna domani!`; }
+  $('hintBtn').disabled = false;
+  const board = $('board'); board.innerHTML = '';
+  for (let r = 0; r < TRIES; r++) {
+    const row = document.createElement('div'); row.className = 'row';
+    row.style.gridTemplateColumns = `repeat(${len}, auto)`;
+    for (let c = 0; c < len; c++) { const t = document.createElement('div'); t.className = 'tile'; row.appendChild(t); }
+    board.appendChild(row);
+  }
+  drawRow(); drawKb();
+}
+
+function drawRow() {
+  const row = $('board').children[rows.length];
+  if (!row) return;
+  [...row.children].forEach((t, i) => {
+    t.textContent = cur[i] || (hints[i] && i >= cur.length ? hints[i] : '');
+    t.className = 'tile' + (cur[i] ? ' filled' : hints[i] ? ' hint' : '');
+  });
+}
+
+function drawKb() {
+  const kb = $('kb'); kb.innerHTML = '';
+  ['qwertyuiop', 'asdfghjkl', '⏎zxcvbnm⌫'].forEach(line => {
+    const r = document.createElement('div'); r.className = 'krow';
+    for (const ch of line) {
+      const b = document.createElement('button');
+      b.className = 'key ' + (keyState[ch] || '') + (ch === '⏎' || ch === '⌫' ? ' wide' : '');
+      b.textContent = ch === '⏎' ? 'INVIO' : ch;
+      b.onclick = () => press(ch === '⏎' ? 'Enter' : ch === '⌫' ? 'Backspace' : ch);
+      r.appendChild(b);
+    }
+    kb.appendChild(r);
+  });
+}
+
+const say = t => $('msg').textContent = t;
+function shake() {
+  const row = $('board').children[rows.length];
+  row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+}
+
+// In modalità difficile: le verdi restano al loro posto, le arancioni vanno riusate.
+function hardViolation(guess) {
+  for (const { word, res } of rows) {
+    for (let i = 0; i < len; i++) if (res[i] === 'ok' && guess[i] !== word[i]) return `La ${i + 1}ª lettera deve essere ${word[i].toUpperCase()}`;
+    for (let i = 0; i < len; i++) if (res[i] === 'near' && !guess.includes(word[i])) return `Devi usare la ${word[i].toUpperCase()}`;
+  }
+  return null;
+}
+
+function press(k) {
+  if (over) return;
+  if (k === 'Backspace') { cur = cur.slice(0, -1); return drawRow(); }
+  if (k === 'Enter') return submit();
+  if (/^[a-z]$/i.test(k) && cur.length < len) { cur += k.toLowerCase(); drawRow(); }
+}
+
+function hint() {
+  if (over) return;
+  const known = new Set(rows.flatMap(r => r.res.map((x, i) => x === 'ok' ? i : -1)));
+  const free = [...answer].map((_, i) => i).filter(i => !hints[i] && !known.has(i));
+  if (!free.length || Object.keys(hints).length >= 2) return;
+  const i = free[Math.floor(Math.random() * free.length)];
+  hints[i] = answer[i];
+  say(`La ${i + 1}ª lettera è ${answer[i].toUpperCase()}`);
+  if (Object.keys(hints).length >= 2) $('hintBtn').disabled = true;
+  drawRow();
+}
+
+function submit() {
+  if (cur.length < len) { say('Lettere insufficienti'); return shake(); }
+  // shortcut: nessun dizionario completo, qualsiasi sequenza di lettere è accettata; aggiungere una lista di validazione se serve.
+  if ($('hard').checked) { const v = hardViolation(cur); if (v) { say(v); return shake(); } }
+  const res = score(cur, answer), row = $('board').children[rows.length];
+  [...row.children].forEach((t, i) => { t.textContent = cur[i]; t.className = 'tile ' + res[i]; t.style.animationDelay = i * 0.12 + 's'; });
+  const rank = { no: 1, near: 2, ok: 3 };
+  [...cur].forEach((ch, i) => { if ((rank[res[i]] || 0) > (rank[keyState[ch]] || 0)) keyState[ch] = res[i]; });
+  rows.push({ word: cur, res });
+  const won = cur === answer; cur = ''; say('');
+  setTimeout(() => { drawKb(); drawRow(); }, len * 120 + 300);
+  if (won || rows.length === TRIES) {
+    over = true;
+    addStat('indovinala', won, won ? rows.length : 'X');
+    if (daily) LS.setItem('daily-' + today() + '-' + len, `${won ? rows.length : 'X'}/${TRIES}`);
+    setTimeout(() => showStats(won ? `Bravo! In ${rows.length} ${rows.length === 1 ? 'tentativo' : 'tentativi'}` : `Era: ${answer.toUpperCase()}`), len * 120 + 600);
+  }
+}
+
+function showStats(title) {
+  const s = getStats('indovinala');
+  const last = over ? (rows.at(-1).word === answer ? String(rows.length) : 'X') : null;
+  const max = Math.max(1, ...Object.values(s.dist));
+  const dist = [1, 2, 3, 4, 5, 6, 'X'].map(k => `<div>${k}<span class="${String(k) === last ? 'cur' : ''}" style="width:${10 + 90 * (s.dist[k] || 0) / max}%">${s.dist[k] || 0}</span></div>`).join('');
+  $('statsTitle').textContent = title || 'Risultati';
+  $('statsBox').innerHTML = statsHtml(s) + '<div class="dist">' + dist + '</div>';
+  $('shareBtn').hidden = !over;
+  $('statsDlg').showModal();
+}
+
+$('shareBtn').onclick = async () => {
+  const won = rows.at(-1).word === answer;
+  const grid = rows.map(r => r.res.map(x => ({ ok: '🟩', near: '🟧', no: '⬜' })[x]).join('')).join('\n');
+  const t = `Word Hunt${daily ? ' ' + today() : ''} (${len} lettere${$('hard').checked ? ', difficile' : ''}${Object.keys(hints).length ? ', ' + Object.keys(hints).length + ' aiuti' : ''}) ${won ? rows.length : 'X'}/${TRIES}\n${grid}`;
+  if (await copyText(t)) say('Risultato copiato!');
+};
+
+function setLen(d) {
+  const n = Math.min(MAX, Math.max(MIN, len + d));
+  if (n === len) return;
+  len = n; LS.setItem('len', len); newGame();
+}
+
+$('minus').onclick = () => setLen(-1);
+$('plus').onclick = () => setLen(1);
+$('newBtn').onclick = () => { daily = false; newGame(); };
+$('dailyBtn').onclick = () => { daily = !daily; newGame(); };
+$('hintBtn').onclick = hint;
+$('statsBtn').onclick = () => showStats();
+$('statsDlg').addEventListener('close', () => { if ($('statsDlg').returnValue === 'again') { daily = false; newGame(); } $('statsDlg').returnValue = ''; });
+$('hard').checked = LS.getItem('hard') === '1';
+$('hard').onchange = e => LS.setItem('hard', e.target.checked ? '1' : '0');
+$('customBtn').onclick = () => { $('mkWord').value = ''; $('mkOut').textContent = ''; $('codeIn').value = ''; $('chMsg').textContent = ''; $('challengeDlg').showModal(); };
+$('mkBtn').onclick = async () => {
+  const w = norm($('mkWord').value);
+  if (!/^[a-z]{3,8}$/.test(w)) { $('mkOut').textContent = 'Solo lettere, da 3 a 8.'; return; }
+  const c = toCode(w);
+  $('mkOut').innerHTML = `Codice: <b>${c}</b>`;
+  if (await copyText(`Sfida Word Hunt: apri il gioco, premi «Sfida un amico» e inserisci il codice ${c}`)) $('mkOut').innerHTML += ' · copiato!';
+};
+$('playBtn').onclick = () => {
+  const w = fromCode($('codeIn').value.trim().replace(/[^a-z]/gi, ''));
+  if (!/^[a-z]{3,8}$/.test(w)) { $('chMsg').textContent = 'Codice non valido.'; return; }
+  challenge = w; daily = false; $('challengeDlg').close(); newGame();
+};
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Enter' || e.key === 'Backspace' || /^[a-z]$/i.test(e.key)) { e.preventDefault(); document.activeElement?.blur(); press(e.key); }
+});
+
+newGame();
+</script>
+</body>
+</html>

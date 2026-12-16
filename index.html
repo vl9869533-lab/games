@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games</title>
+<meta name="claude:search" content="Una raccolta di dodici giochini in italiano da fare in pochi minuti: indovinare parole, stimare numeri, riconoscere melodie, misurare angoli e indovinare paesi e anni. Ogni gioco si apre da una griglia di schede e salva i record nel browser. Ricorda i giochi di parole e i quiz quotidiani tipo Wordle.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:12px; width:100%; }
+  .grid a { display:flex; flex-direction:column; gap:6px; padding:18px; border-radius:14px; background:var(--tile); border:1px solid var(--line); color:var(--ink); text-decoration:none; transition: transform .1s; }
+  .grid a:hover { transform: translateY(-2px); border-color:var(--ok); }
+  .grid .e { font-size:32px; }
+  .grid b { font-size:18px; font-family: Georgia, serif; font-style: italic; }
+  .grid small { color:var(--no); line-height:1.35; }
+  .grid .rec { font-size:12px; color:var(--ok); font-weight:600; min-height:14px; }
+</style>
+</head>
+<body>
+<main>
+  <p style="text-align:center;margin:4px 0 8px">Dodici games da fare in pochi minuti. Funzionano senza internet.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script src="common.js"></script>
+<script>
+header('Games');
+const GAMES = [
+  ['indovinala', '🔤', 'Word Hunt', 'Indovina la parola in 6 tentativi. Da 3 a 8 lettere.', () => statLine('indovinala')],
+  ['piuomeno', '⚖️', 'Higher or Lower', 'Quale ha di più? Fai la serie più lunga.', () => rec('pom-best', 'Record serie')],
+  ['primaodopo', '🔎', 'Before or After', 'Trova la parola segreta in ordine alfabetico.', () => statLine('primaodopo')],
+  ['stima', '📏', 'Estimate', '5 domande a numero: avvicinati il più possibile.', () => rec('stima-best', 'Record', '/500')],
+  ['dettato', '✍️', 'Dictation', 'Ascolta la parola e scrivila giusta.', () => statLine('dettato')],
+  ['melodie', '🎵', 'Melodies', "Riconosci la melodia dalle prime note.", () => statLine('melodie')],
+  ['gradi', '📐', 'Degrees', "Indovina quanti gradi misura l'angolo, poi disegnalo.", () => statLine('gradi')],
+  ['multi', '🧩', 'Multi Word', '2, 4 o 8 parole da indovinare tutte insieme.', () => { const s = ['multi-2', 'multi-4', 'multi-8'].map(getStats); const p = s.reduce((t, x) => t + x.played, 0); return p ? `${p} giocate` : ''; }],
+  ['rare.html#abyss', '🤿', 'Abyss', 'Domande aperte: più la risposta è rara, più scendi in profondità.', () => rec('abyss-best', 'Record', '/700')],
+  ['rare.html#globe', '🧭', 'Globetrotter', 'Rispondi con un paese: i paesi più rari ti portano più lontano.', () => rec('globetrotter-best', 'Record', '/500')],
+  ['guess.html#food', '🍽️', 'Food Atlas', 'Da quale paese viene questo piatto?', () => rec('food atlas-best', 'Record')],
+  ['guess.html#time', '⏳', 'Time Machine', "Indovina l'anno e il paese di eventi storici.", () => rec('time machine-best', 'Record')],
+];
+function statLine(g) { const s = getStats(g); return s.played ? `${s.played} giocate · ${Math.round(100 * s.won / s.played)}%` : ''; }
+function rec(k, l, suf = '') { const v = LS.getItem(k); return v ? `${l}: ${v}${suf}` : ''; }
+$('grid').innerHTML = GAMES.map(([f, e, n, d, s]) => `<a href="${f.includes('.') ? f : f + '.html'}"><span class="e">${e}</span><b>${n}</b><small>${d}</small><span class="rec">${s()}</span></a>`).join('');
+</script>
+</body>
+</html>
